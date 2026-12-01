@@ -356,3 +356,31 @@ final class LateSampleTests: XCTestCase {
         XCTAssertEqual(s.feed(f(15, 0.3, 0.9, 15)), .accepted)
     }
 }
+
+final class PromptTrackerTests: XCTestCase {
+    func testOnlySystemDialogsAreOffered() {
+        var t = PromptTracker()
+        XCTAssertNil(t.feed(owner: nil) { _ in true })
+        XCTAssertNil(t.feed(owner: 5) { _ in false })
+        XCTAssertNil(t.take())
+        XCTAssertEqual(t.feed(owner: 7) { $0 == 7 }, 7)
+        XCTAssertEqual(t.take(), 7)
+    }
+
+    func testOneAttemptPerDialog() {
+        var t = PromptTracker()
+        t.feed(owner: 7) { _ in true }
+        XCTAssertEqual(t.take(), 7)
+        XCTAssertNil(t.take())
+        XCTAssertNil(t.feed(owner: 7) { _ in true })
+        XCTAssertNil(t.feed(owner: nil) { _ in true })
+        XCTAssertEqual(t.feed(owner: 7) { _ in true }, 7)
+    }
+
+    func testOfferEndsWhenAnotherProcessTakesOver() {
+        var t = PromptTracker()
+        t.feed(owner: 7) { $0 == 7 }
+        XCTAssertNil(t.feed(owner: 8) { $0 == 7 })
+        XCTAssertNil(t.take())
+    }
+}

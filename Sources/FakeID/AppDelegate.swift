@@ -27,8 +27,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         controller = UnlockController(model: model)
         SharedEmbedder.shared.preload()
         model.objectWillChange.merge(with: updater.objectWillChange)
-            .receive(on: RunLoop.main).sink { [weak self] _ in self?.updateIcon() }.store(in: &bag)
+            .receive(on: RunLoop.main).sink { [weak self] _ in
+                self?.updateIcon()
+                PromptFiller.shared.update()
+            }.store(in: &bag)
         updateIcon()
+        PromptFiller.shared.update()
         if let i = CommandLine.arguments.firstIndex(of: "--snapshots"), CommandLine.arguments.count > i + 1 {
             return snapshots(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
         }
@@ -61,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func snapshots(into directory: URL) {
         showSettings()
         Task {
-            for tab in 0..<3 {
+            for tab in 0..<4 {
                 let w = NSWindow(contentViewController: NSHostingController(
                     rootView: SettingsView(model: model, updater: updater, tab: tab)))
                 w.makeKeyAndOrderFront(nil)

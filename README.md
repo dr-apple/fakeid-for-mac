@@ -10,7 +10,7 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 
 > **A convenience, not a safe.** A webcam has no depth sensor. A good video of you can fool it, and on a trusted network so can a printed photo. If that is not acceptable, do not use this.
 
-> **Status: 0.x, early.** The matching, the security logic and the updater are tested automatically. Unlocking on real lock screens still needs testing on many Macs: please report what you see.
+> **Status: 0.x, early.** The matching, the security logic and the updater are tested automatically. Enrolment and lock screen unlocking have been confirmed on an Intel Mac with macOS 15; filling password dialogs is new and not yet confirmed on real Macs. Please report what you see.
 
 ## How it works
 
@@ -19,13 +19,26 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 3. You blink. On networks you marked as trusted you need not.
 4. FakeID types your password, checking before each key that the screen is still locked.
 
+## Password dialogs (off by default)
+
+FakeID can also fill in macOS's own password dialogs: administrator requests, System Settings, the Keychain. Switch it on under *Security*, then press **⌃⌥⌘F** (or the button that appears) while a dialog is open, and blink.
+
+- **Nothing happens without the shortcut or button.** Any program can open a genuine administrator dialog. If your face alone were enough, malware could have it confirmed while you read your mail. Read what the dialog is for: FakeID cannot judge that.
+- The blink is always required, on trusted networks too.
+- The password only goes to processes signed by Apple as `SecurityAgent` or a LocalAuthentication dialog, which must hold the focused password field. This is checked again before every key. One attempt per dialog.
+- FakeID never answers its own questions.
+
+Not covered: web pages and other apps' own password fields (on purpose), `sudo` in the Terminal, FileVault and the login window after a restart, and dialogs that show only Touch ID until you choose the password.
+
+The *Test* page tries every part, including a genuine dialog, without changing anything.
+
 ## Safeguards
 
 - Nothing is uploaded. The only network traffic is the update check on GitHub.
 - The face is stored as numbers, never as a picture, AES-GCM encrypted with a key in the Keychain; the file is readable only by you.
 - The password is in your login Keychain and is verified by macOS before it is stored.
 - Several matching frames in a row of the same, continuously tracked face are required, and again after the blink.
-- Enrolling a face, trusting a network and relaxing recognition need Touch ID or your password.
+- Enrolling a face, trusting a network, relaxing recognition and switching on password dialogs need Touch ID or your password.
 - Two refused passwords turn FakeID off until you save the password again. Five scans of unknown faces turn it off until you unlock by hand.
 - Hardened runtime, no third-party libraries.
 
@@ -59,7 +72,7 @@ Requires macOS 14 or later and a camera.
    xattr -dr com.apple.quarantine /Applications/FakeID.app
    ```
    If you prefer not to trust a binary, build it yourself (below).
-3. Follow the four steps in the window, then use *Test Recognition*.
+3. Follow the four steps in the window, then try everything on the *Test* page.
 
 ### Uninstall
 

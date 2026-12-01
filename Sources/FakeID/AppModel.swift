@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     @Published var enabled: Bool { didSet { defaults.set(enabled, forKey: "enabled") } }
     @Published var cameraID: String? { didSet { defaults.set(cameraID, forKey: "cameraID") } }
     @Published private(set) var strict: Bool
+    @Published private(set) var fillPrompts: Bool
+    @Published var pressReturn: Bool { didSet { defaults.set(pressReturn, forKey: "pressReturn") } }
     @Published private(set) var trusted: [TrustedNetwork]
     @Published var policy: AttemptPolicy { didSet { save(policy, "policy") } }
     @Published private(set) var hasPassword = false
@@ -31,6 +33,8 @@ final class AppModel: ObservableObject {
         enabled = defaults.object(forKey: "enabled") as? Bool ?? true
         cameraID = defaults.string(forKey: "cameraID")
         strict = defaults.bool(forKey: "strict")
+        fillPrompts = defaults.bool(forKey: "fillPrompts")
+        pressReturn = defaults.object(forKey: "pressReturn") as? Bool ?? true
         trusted = Self.load("trusted", from: defaults) ?? []
         policy = Self.load("policy", from: defaults) ?? AttemptPolicy()
         refresh()
@@ -117,6 +121,8 @@ final class AppModel: ObservableObject {
         trusted = []
         save(trusted, "trusted")
         policy = AttemptPolicy()
+        fillPrompts = false
+        defaults.set(false, forKey: "fillPrompts")
         refresh()
         probeKeychain()
     }
@@ -126,6 +132,12 @@ final class AppModel: ObservableObject {
         if !on, !(await Account.confirm(L("auth.loosen"))) { return objectWillChange.send() }
         strict = on
         defaults.set(on, forKey: "strict")
+    }
+
+    func setFillPrompts(_ on: Bool) async {
+        if on, !(await Account.confirm(L("auth.prompts"))) { return objectWillChange.send() }
+        fillPrompts = on
+        defaults.set(on, forKey: "fillPrompts")
     }
 
     var currentNetworkTrusted: Bool {

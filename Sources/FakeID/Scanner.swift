@@ -7,6 +7,13 @@ final class SharedEmbedder {
     private let lock = NSLock()
     private var embedder: FaceEmbedder?
 
+    /// Nil while loading. Never waits.
+    var summary: String? {
+        guard lock.try() else { return nil }
+        defer { lock.unlock() }
+        return embedder.map { "\($0.engine), \(Int($0.milliseconds)) ms" }
+    }
+
     func embed(_ buffer: CVPixelBuffer, _ points: FacePoints) throws -> [Float] {
         try lock.withLock { try load().embed(buffer, points: points) }
     }

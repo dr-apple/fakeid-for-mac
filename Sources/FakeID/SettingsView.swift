@@ -12,10 +12,11 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             SetupTab(model: model).tabItem { Label(L("tab.setup"), systemImage: "face.smiling") }.tag(0)
             SecurityTab(model: model).tabItem { Label(L("tab.security"), systemImage: "lock.shield") }.tag(1)
+            TestTab(model: model, filler: .shared).tabItem { Label(L("tab.test"), systemImage: "checklist") }.tag(3)
             GeneralTab(model: model, updater: updater).tabItem { Label(L("tab.general"), systemImage: "gearshape") }.tag(2)
         }
         .padding(16)
-        .frame(width: 560, height: 520)
+        .frame(width: 560, height: 560)
         .onReceive(poll) { _ in
             // Permissions are granted in System Settings, outside this window.
             if model.cameraAllowed != Permissions.camera || model.accessibilityAllowed != Permissions.accessibility {
@@ -45,13 +46,8 @@ private struct Step<Content: View>: View {
 
 private struct SetupTab: View {
     @ObservedObject var model: AppModel
-    @State private var sheet: FaceSheet?
+    @State private var enrolling = false
     @State private var askPassword = false
-
-    enum FaceSheet: Identifiable {
-        case enroll, test
-        var id: Self { self }
-    }
 
     var body: some View {
         Form {
@@ -77,7 +73,7 @@ private struct SetupTab: View {
                 }
                 Step(done: model.hasFace, title: L("step.face"), detail: L("step.face.detail")) {
                     Button(L(model.hasFace ? "again" : "setUp")) {
-                        Task { if await Account.confirm(L("auth.face")) { sheet = .enroll } }
+                        Task { if await Account.confirm(L("auth.face")) { enrolling = true } }
                     }
                     .disabled(!model.cameraAllowed)
                 }
@@ -85,16 +81,9 @@ private struct SetupTab: View {
                     Button(L(model.hasPassword ? "change" : "setUp")) { askPassword = true }
                 }
             }
-            Section {
-                HStack {
-                    Text(L("test.detail")).font(.callout).foregroundStyle(.secondary)
-                    Spacer()
-                    Button(L("test.button")) { sheet = .test }.disabled(!model.hasFace || !model.cameraAllowed)
-                }
-            }
         }
         .formStyle(.grouped)
-        .sheet(item: $sheet) { FaceCaptureView(mode: $0 == .enroll ? .enroll : .test, model: model) }
+        .sheet(isPresented: $enrolling) { FaceCaptureView(mode: .enroll, model: model) }
         .sheet(isPresented: $askPassword) { PasswordSheet(model: model) }
     }
 }
@@ -146,6 +135,13 @@ private struct SecurityTab: View {
                     Text(L("strict"))
                     Text(L("strict.detail"))
                 }
+            }
+            Section(L("prompts")) {
+                Toggle(isOn: Binding(get: { model.fillPrompts }, set: { on in Task { await model.setFillPrompts(on) } })) {
+                    Text(L("prompts.toggle"))
+                    Text(L("prompts.detail", PromptFiller.shortcut))
+                }
+                Toggle(L("prompts.return"), isOn: $model.pressReturn).disabled(!model.fillPrompts)
             }
             Section(L("networks")) {
                 Text(L("networks.detail")).font(.callout).foregroundStyle(.secondary)

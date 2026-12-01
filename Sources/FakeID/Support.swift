@@ -96,6 +96,9 @@ enum Keychain {
 }
 
 enum Account {
+    /// FakeID must never answer its own questions.
+    @MainActor private(set) static var isConfirming = false
+
     /// Asks macOS whether the password is right before it is ever stored.
     static func verify(password: String) -> Bool {
         guard let node = try? ODNode(session: ODSession.default(), type: ODNodeType(kODNodeTypeAuthentication)),
@@ -105,8 +108,10 @@ enum Account {
     }
 
     /// Touch ID or password. Guards everything that could let someone else in.
-    static func confirm(_ reason: String) async -> Bool {
-        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+    @MainActor static func confirm(_ reason: String) async -> Bool {
+        isConfirming = true
+        defer { isConfirming = false }
+        return (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 }
 

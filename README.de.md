@@ -10,7 +10,7 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 
 > **Komfort, kein Tresor.** Eine Webcam hat keinen Tiefensensor. Ein gutes Video von dir kann sie täuschen, in einem vertrauten Netzwerk auch ein ausgedrucktes Foto. Ist das für dich nicht akzeptabel, nutze FakeID nicht.
 
-> **Stand: 0.x, früh.** Gesichtsvergleich, Sicherheitslogik und Updater werden automatisch getestet. Das Entsperren echter Sperrbildschirme muss noch auf vielen Macs erprobt werden: Rückmeldungen sind willkommen.
+> **Stand: 0.x, früh.** Gesichtsvergleich, Sicherheitslogik und Updater werden automatisch getestet. Einrichtung und Entsperren am Sperrbildschirm sind auf einem Intel-Mac mit macOS 15 bestätigt; das Ausfüllen von Passwortfenstern ist neu und noch nicht auf echten Macs bestätigt. Rückmeldungen sind willkommen.
 
 ## So funktioniert es
 
@@ -19,13 +19,26 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 3. Du blinzelst. In Netzwerken, denen du vertraust, entfällt das.
 4. FakeID tippt dein Passwort und prüft vor jeder Taste, ob der Bildschirm noch gesperrt ist.
 
+## Passwortfenster (standardmäßig aus)
+
+FakeID kann auch die eigenen Passwortfenster von macOS ausfüllen: Administrator-Abfragen, Systemeinstellungen, Schlüsselbund. Unter *Sicherheit* einschalten, dann bei offenem Fenster **⌃⌥⌘F** drücken (oder den eingeblendeten Knopf) und blinzeln.
+
+- **Ohne Kürzel oder Knopf passiert nichts.** Jedes Programm kann ein echtes Administrator-Fenster öffnen. Würde dein Gesicht allein genügen, könnte Schadsoftware es bestätigen lassen, während du Mails liest. Lies, wofür das Fenster ist: Das kann FakeID nicht beurteilen.
+- Blinzeln ist immer nötig, auch in vertrauten Netzwerken.
+- Das Passwort geht nur an Prozesse, die Apple als `SecurityAgent` oder LocalAuthentication-Fenster signiert hat und die das aktive Passwortfeld besitzen. Das wird vor jeder Taste erneut geprüft. Ein Versuch je Fenster.
+- FakeID beantwortet nie seine eigenen Abfragen.
+
+Nicht abgedeckt: Webseiten und eigene Passwortfelder anderer Apps (mit Absicht), `sudo` im Terminal, FileVault und die Anmeldung nach einem Neustart sowie Fenster, die nur Touch ID zeigen, bis du das Passwort wählst.
+
+Die Seite *Test* probiert alles aus, auch ein echtes Fenster, ohne etwas zu ändern.
+
 ## Schutzmaßnahmen
 
 - Nichts wird hochgeladen. Einzige Netzwerkverbindung ist die Update-Suche bei GitHub.
 - Das Gesicht liegt als Zahlen vor, nie als Bild, AES-GCM-verschlüsselt mit einem Schlüssel im Schlüsselbund; die Datei ist nur für dich lesbar.
 - Das Passwort liegt im Anmelde-Schlüsselbund und wird vor dem Speichern von macOS geprüft.
 - Nötig sind mehrere passende Bilder desselben, lückenlos verfolgten Gesichts, und nach dem Blinzeln noch eines.
-- Gesicht einrichten, Netzwerk vertrauen und Erkennung lockern gehen nur mit Touch ID oder Passwort.
+- Gesicht einrichten, Netzwerk vertrauen, Erkennung lockern und Passwortfenster einschalten gehen nur mit Touch ID oder Passwort.
 - Nach zwei abgelehnten Passwörtern ist FakeID aus, bis du das Passwort neu speicherst. Nach fünf Scans mit unbekannten Gesichtern, bis du von Hand entsperrst.
 - Hardened Runtime, keine Fremdbibliotheken.
 
@@ -59,7 +72,7 @@ Benötigt macOS 14 oder neuer und eine Kamera.
    xattr -dr com.apple.quarantine /Applications/FakeID.app
    ```
    Wenn du keiner fertigen App vertrauen willst, baue sie selbst (unten).
-3. Die vier Schritte im Fenster durchgehen, dann *Erkennung testen*.
+3. Die vier Schritte im Fenster durchgehen, dann alles auf der Seite *Test* ausprobieren.
 
 ### Entfernen
 

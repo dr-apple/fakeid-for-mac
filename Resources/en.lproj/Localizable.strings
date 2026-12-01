@@ -84,3 +84,5 @@
 "capture.rejected" = "Not recognised";
 "capture.blink" = "Recognised. Now blink.";
 "capture.similarity" = "Similarity %.2f";
+"capture.tooFar" = "A little too far, turn back a bit";
+"capture.unclear" = "Not clear yet, hold still";

@@ -19,7 +19,6 @@ final class Scanner {
     private var lastEmbed: TimeInterval = 0
 
     static let minFaceWidth: CGFloat = 90
-    static let maxYaw = 0.65
 
     /// Must be called on the main thread.
     func start(deviceID: String?, onFrame: @escaping (Frame) -> Void, onError: @escaping (Error) -> Void) {
@@ -36,7 +35,7 @@ final class Scanner {
                     return onFrame(Frame(time: time, face: nil, vector: nil))
                 }
                 var vector: [Float]?
-                if time - lastEmbed >= embedInterval, abs(face.yaw) < Self.maxYaw {
+                if time - lastEmbed >= embedInterval, abs(face.yaw) < PoseGuide.maxYaw {
                     lastEmbed = time
                     vector = try embedder?.embed(buffer, points: face.points)
                 }

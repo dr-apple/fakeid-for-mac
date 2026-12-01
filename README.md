@@ -38,16 +38,16 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 
 ## Accuracy
 
-Measured with `fakeid-bench`, i.e. the app's own pipeline, on the 6000 pairs of [LFW](http://vis-www.cs.umass.edu/lfw/) (6 without a detected face), one image against one image:
+Measured with `fakeid-bench`, i.e. the app's own pipeline, on the 6000 pairs of [LFW](http://vis-www.cs.umass.edu/lfw/) (1 without a detected face), one image against one image:
 
 | Threshold | Strangers accepted | Right person missed |
 |---|---|---|
-| 0.30 | 0.067 % | 1.8 % |
-| 0.35 | 0.033 % | 3.6 % |
-| **0.45 (default)** | 0 of 2997 | 11.7 % |
-| **0.55 (strict)** | 0 of 2997 | 32.8 % |
+| 0.30 | 0.067 % | 2.2 % |
+| 0.35 | 0.033 % | 3.9 % |
+| **0.45 (default)** | 0 of 3000 | 12.6 % |
+| **0.55 (strict)** | 0 of 3000 | 33.6 % |
 
-The highest score of two different people was 0.354. 2997 pairs can show a rate below about 0.1 %, not more, and close relatives are not covered. In the app you are compared with 20 vectors taken by your own camera, many times per second, so misses should be rarer.
+The highest score of two different people was 0.360. 3000 pairs can show a rate below about 0.1 %, not more, and close relatives are not covered. In the app you are compared with 20 vectors taken by your own camera, many times per second, so misses should be rarer.
 
 ## Install
 

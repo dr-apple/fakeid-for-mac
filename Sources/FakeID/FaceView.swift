@@ -23,22 +23,6 @@ struct CameraPreview: NSViewRepresentable {
 @MainActor
 final class FaceCapture: ObservableObject {
     enum Mode { case enroll, test }
-    enum Pose: CaseIterable {
-        case front, left, right, up, down
-        var text: String {
-            switch self {
-            case .front: L("pose.front")
-            case .left: L("pose.left")
-            case .right: L("pose.right")
-            case .up: L("pose.up")
-            case .down: L("pose.down")
-            }
-        }
-    }
-
-    static let perPose = 4
-    static let consistency: Float = 0.4
-
     let scanner = Scanner()
     let mode: Mode
     @Published var message = L("capture.starting")
@@ -47,12 +31,7 @@ final class FaceCapture: ObservableObject {
     @Published var failed = false
 
     private let model: AppModel
-    private var vectors: [[Float]] = []
-    private var poseIndex = 0
-    private var inPose = 0
-    private var lastTaken: TimeInterval = 0
-    private var frontYaw = 0.0, frontPitch = 0.0
-    private var yawSide = 0.0, pitchSide = 0.0
+    private var guide = PoseGuide()
     private var session: UnlockSession
     private var face: Enrollment?
 
@@ -103,28 +82,21 @@ final class FaceCapture: ObservableObject {
     }
 
     private func enroll(_ frame: Scanner.Frame) {
-        let pose = Pose.allCases[poseIndex]
         guard let f = frame.face else { message = L("capture.searching"); return }
         guard f.faceCount == 1 else { message = L("capture.oneFace"); return }
-        message = pose.text
-        guard let v = frame.vector, frame.time - lastTaken > 0.2, fits(f, pose) else { return }
-        if let first = vectors.first, Embedding.similarity(first, v) < Self.consistency { return }
-        vectors.append(v)
-        lastTaken = frame.time
-        inPose += 1
-        if inPose == Self.perPose {
-            if pose == .front { frontYaw = f.yaw; frontPitch = f.pitch }
-            if pose == .left { yawSide = f.yaw - frontYaw }
-            if pose == .up { pitchSide = f.pitch - frontPitch }
-            inPose = 0
-            poseIndex += 1
+        let hint = guide.feed(time: frame.time, yaw: f.yaw, pitch: f.pitch, vector: frame.vector)
+        progress = guide.progress
+        if let pose = guide.pose {
+            message = switch hint {
+            case .hold, .further: pose.text
+            case .tooFar: L("capture.tooFar")
+            case .unclear: L("capture.unclear")
+            }
+            return
         }
-        progress = Double(vectors.count) / Double(Pose.allCases.count * Self.perPose)
-        guard poseIndex == Pose.allCases.count else { return }
         scanner.stop()
         do {
-            guard Enrollment.isConsistent(vectors, threshold: Self.consistency) else { throw CocoaError(.coderInvalidValue) }
-            try model.saveFace(vectors)
+            try model.saveFace(guide.vectors)
             finished = true
             message = L("capture.saved")
         } catch {
@@ -132,17 +104,16 @@ final class FaceCapture: ObservableObject {
             message = L("capture.saveError")
         }
     }
+}
 
-    /// Which way is "left" depends on camera mirroring, so the first side is
-    /// free and the second one has to be the opposite.
-    private func fits(_ f: FaceObservation, _ pose: Pose) -> Bool {
-        let yaw = f.yaw - frontYaw, pitch = f.pitch - frontPitch
-        switch pose {
-        case .front: return abs(f.yaw) < 0.2
-        case .left: return abs(yaw) > 0.2
-        case .right: return abs(yaw) > 0.2 && yaw * yawSide < 0
-        case .up: return abs(pitch) > 0.1 && abs(yaw) < 0.3
-        case .down: return abs(pitch) > 0.1 && pitch * pitchSide < 0 && abs(yaw) < 0.3
+private extension PoseGuide.Pose {
+    var text: String {
+        switch self {
+        case .front: L("pose.front")
+        case .left: L("pose.left")
+        case .right: L("pose.right")
+        case .up: L("pose.up")
+        case .down: L("pose.down")
         }
     }
 }

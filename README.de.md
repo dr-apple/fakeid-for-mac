@@ -38,16 +38,16 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 
 ## Genauigkeit
 
-Gemessen mit `fakeid-bench`, also der Pipeline der App, an den 6000 Paaren von [LFW](http://vis-www.cs.umass.edu/lfw/) (6 ohne erkanntes Gesicht), je ein Bild gegen ein Bild:
+Gemessen mit `fakeid-bench`, also der Pipeline der App, an den 6000 Paaren von [LFW](http://vis-www.cs.umass.edu/lfw/) (1 ohne erkanntes Gesicht), je ein Bild gegen ein Bild:
 
 | Schwelle | Fremde akzeptiert | Richtige Person verpasst |
 |---|---|---|
-| 0,30 | 0,067 % | 1,8 % |
-| 0,35 | 0,033 % | 3,6 % |
-| **0,45 (Standard)** | 0 von 2997 | 11,7 % |
-| **0,55 (streng)** | 0 von 2997 | 32,8 % |
+| 0,30 | 0,067 % | 2,2 % |
+| 0,35 | 0,033 % | 3,9 % |
+| **0,45 (Standard)** | 0 von 3000 | 12,6 % |
+| **0,55 (streng)** | 0 von 3000 | 33,6 % |
 
-Der höchste Wert zweier verschiedener Personen war 0,354. 2997 Paare belegen eine Rate unter etwa 0,1 %, nicht mehr, und nahe Verwandte sind nicht abgedeckt. In der App wirst du mehrmals pro Sekunde mit 20 Vektoren deiner eigenen Kamera verglichen, Fehlversuche sollten also seltener sein.
+Der höchste Wert zweier verschiedener Personen war 0,360. 3000 Paare belegen eine Rate unter etwa 0,1 %, nicht mehr, und nahe Verwandte sind nicht abgedeckt. In der App wirst du mehrmals pro Sekunde mit 20 Vektoren deiner eigenen Kamera verglichen, Fehlversuche sollten also seltener sein.
 
 ## Installation
 

@@ -218,3 +218,53 @@ final class UpdateTests: XCTestCase {
         XCTAssertFalse(try m.matches(file: url))
     }
 }
+
+final class PoseGuideTests: XCTestCase {
+    let me: [Float] = [1, 0], other: [Float] = [0, 1]
+
+    func run(_ g: inout PoseGuide, from t: Double, yaw: Double, pitch: Double, frames: Int = 40) -> Double {
+        for i in 0..<frames { _ = g.feed(time: t + Double(i) * 0.1, yaw: yaw, pitch: pitch, vector: me) }
+        return t + Double(frames) * 0.1
+    }
+
+    func testAllPosesWithCameraAboveEyes() {
+        var g = PoseGuide()
+        var t = run(&g, from: 0, yaw: 0.05, pitch: 0.2, frames: 12)
+        XCTAssertEqual(g.pose, .left)
+        t = run(&g, from: t, yaw: 0.3, pitch: 0.2, frames: 12)
+        XCTAssertEqual(g.pose, .right)
+        t = run(&g, from: t, yaw: 0.3, pitch: 0.2, frames: 12)
+        XCTAssertEqual(g.pose, .right, "same side must not count twice")
+        t = run(&g, from: t, yaw: -0.25, pitch: 0.2, frames: 12)
+        XCTAssertEqual(g.pose, .up)
+        t = run(&g, from: t, yaw: 0, pitch: 0.05, frames: 12)
+        XCTAssertEqual(g.pose, .down)
+        _ = run(&g, from: t, yaw: 0, pitch: 0.35, frames: 12)
+        XCTAssertNil(g.pose)
+        XCTAssertEqual(g.vectors.count, 20)
+        XCTAssertEqual(g.progress, 1)
+    }
+
+    /// Regression: unreachable poses left the user stuck at "turn left".
+    func testNeverHangsAfterFront() {
+        var g = PoseGuide()
+        _ = run(&g, from: 0, yaw: 0, pitch: 0, frames: 700)
+        XCTAssertNil(g.pose)
+        XCTAssertEqual(g.vectors.count, 4)
+    }
+
+    func testFrontIsMandatory() {
+        var g = PoseGuide()
+        _ = run(&g, from: 0, yaw: 0.4, pitch: 0, frames: 700)
+        XCTAssertEqual(g.pose, .front)
+    }
+
+    func testHintsAndSecondPerson() {
+        var g = PoseGuide()
+        _ = run(&g, from: 0, yaw: 0, pitch: 0, frames: 12)
+        XCTAssertEqual(g.feed(time: 2, yaw: 0.05, pitch: 0, vector: me), .further)
+        XCTAssertEqual(g.feed(time: 2.1, yaw: 0.7, pitch: 0, vector: nil), .tooFar)
+        XCTAssertEqual(g.feed(time: 2.2, yaw: 0.3, pitch: 0, vector: other), .unclear)
+        XCTAssertEqual(g.vectors.count, 4)
+    }
+}

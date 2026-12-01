@@ -21,17 +21,27 @@ public final class FaceDetector {
     public init() {}
 
     public func detect(in buffer: CVPixelBuffer) throws -> FaceObservation? {
+        // The landmarks request alone reports yaw in 45 degree steps and no
+        // pitch at all. Only this detector measures the pose continuously.
+        let rectangles = VNDetectFaceRectanglesRequest()
+        rectangles.revision = VNDetectFaceRectanglesRequestRevision3
+        try sequence.perform([rectangles], on: buffer)
+        let faces = rectangles.results ?? []
+        guard let largest = faces.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else { return nil }
+
         let request = VNDetectFaceLandmarksRequest()
+        request.inputFaceObservations = [largest]
         request.revision = VNDetectFaceLandmarksRequestRevision3
         request.constellation = .constellation76Points
         try sequence.perform([request], on: buffer)
         let size = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
-        return Self.largest(request.results ?? [], size: size)
+        guard let face = request.results?.first else { return nil }
+        return Self.observation(face, pose: largest, count: faces.count, size: size)
     }
 
-    static func largest(_ faces: [VNFaceObservation], size: CGSize) -> FaceObservation? {
-        guard let face = faces.max(by: { $0.boundingBox.width < $1.boundingBox.width }),
-              let marks = face.landmarks,
+    static func observation(_ face: VNFaceObservation, pose: VNFaceObservation, count: Int,
+                            size: CGSize) -> FaceObservation? {
+        guard let marks = face.landmarks,
               let eyeA = marks.leftEye?.pointsInImage(imageSize: size), eyeA.count >= 4,
               let eyeB = marks.rightEye?.pointsInImage(imageSize: size), eyeB.count >= 4,
               let crest = marks.noseCrest?.pointsInImage(imageSize: size), !crest.isEmpty,
@@ -54,9 +64,9 @@ public final class FaceDetector {
             widthInPixels: face.boundingBox.width * size.width,
             eyeOpenness: max(FaceAlignment.eyeOpenness(eyeA, axis: axis),
                              FaceAlignment.eyeOpenness(eyeB, axis: axis)),
-            yaw: face.yaw?.doubleValue ?? 0,
-            pitch: face.pitch?.doubleValue ?? 0,
-            faceCount: faces.count)
+            yaw: pose.yaw?.doubleValue ?? 0,
+            pitch: pose.pitch?.doubleValue ?? 0,
+            faceCount: count)
     }
 
     private static func centre(_ points: [CGPoint]) -> CGPoint {

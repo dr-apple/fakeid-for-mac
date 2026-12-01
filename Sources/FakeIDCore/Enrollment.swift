@@ -20,12 +20,6 @@ public struct Enrollment: Codable, Equatable {
     public func similarity(to v: [Float]) -> Float {
         vectors.map { Embedding.similarity($0, v) }.max() ?? -1
     }
-
-    /// True if all vectors plausibly show the same person.
-    public static func isConsistent(_ vectors: [[Float]], threshold: Float) -> Bool {
-        guard let first = vectors.first else { return false }
-        return vectors.dropFirst().allSatisfy { v in Embedding.similarity(first, v) >= threshold }
-    }
 }
 
 /// AES-GCM sealed file. The key lives in the Keychain, so the file can be

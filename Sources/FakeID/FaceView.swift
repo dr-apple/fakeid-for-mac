@@ -30,6 +30,7 @@ final class FaceCapture: ObservableObject {
     @Published var finished = false
     @Published var failed = false
 
+    private var saving = false
     private let model: AppModel
     private var guide = PoseGuide()
     private var session: UnlockSession
@@ -58,33 +59,37 @@ final class FaceCapture: ObservableObject {
 
     func stop() { scanner.stop() }
 
-    private func handle(_ frame: Scanner.Frame) {
-        guard !finished, !failed else { return }
+    private func handle(_ frame: Scanner.Pipeline.Output) {
+        guard !finished, !failed, !saving else { return }
         mode == .enroll ? enroll(frame) : test(frame)
     }
 
-    private func test(_ frame: Scanner.Frame) {
+    private func test(_ frame: Scanner.Pipeline.Output) {
         guard let f = frame.face, let face else {
             _ = session.feedNoFace()
             message = L("capture.searching")
             return
         }
-        let s = frame.vector.map(face.similarity)
+        let s = frame.sample.map { face.similarity(to: $0.vector) }
         let verdict = session.feed(FrameInput(time: frame.time, box: f.box, openness: f.eyeOpenness,
-                                              proportion: f.points.proportion, similarity: s))
+                                              proportion: f.points.proportion, similarity: s,
+                                              sampleTime: frame.sample?.time))
         if let s { progress = Double(max(0, min(1, s / 0.8))) }
         switch verdict {
-        case .accepted: finished = true; message = L("capture.recognised")
-        case .rejected: failed = true; message = L("capture.rejected")
+        case .accepted: finished = true; scanner.stop(); message = L("capture.recognised")
+        case .rejected: failed = true; scanner.stop(); message = L("capture.rejected")
         case .waitingForBlink: message = L("capture.blink")
         case .searching: if let s { message = L("capture.similarity", Double(s)) }
         }
     }
 
-    private func enroll(_ frame: Scanner.Frame) {
+    private func enroll(_ frame: Scanner.Pipeline.Output) {
         guard let f = frame.face else { message = L("capture.searching"); return }
         guard f.faceCount == 1 else { message = L("capture.oneFace"); return }
-        let hint = guide.feed(time: frame.time, yaw: f.yaw, pitch: f.pitch, vector: frame.vector)
+        // The pose has to be that of the picture the vector was made from.
+        let hint = guide.feed(time: frame.time, yaw: f.yaw, pitch: f.pitch,
+                              sample: frame.sample.map { .init(time: $0.time, yaw: $0.face.yaw, pitch: $0.face.pitch,
+                                                               vector: $0.vector) })
         progress = guide.progress
         if let pose = guide.pose {
             message = switch hint {
@@ -95,13 +100,19 @@ final class FaceCapture: ObservableObject {
             return
         }
         scanner.stop()
-        do {
-            try model.saveFace(guide.vectors)
-            finished = true
-            message = L("capture.saved")
-        } catch {
-            failed = true
-            message = L("capture.saveError")
+        saving = true
+        message = L("capture.saving")
+        Task {
+            do {
+                try await model.saveFace(guide.vectors)
+                finished = true
+                message = L("capture.saved")
+            } catch {
+                log.error("save face: \(error.localizedDescription)")
+                failed = true
+                message = L("capture.saveError")
+            }
+            saving = false
         }
     }
 }

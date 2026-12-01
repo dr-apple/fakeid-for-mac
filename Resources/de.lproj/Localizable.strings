@@ -86,3 +86,4 @@
 "capture.similarity" = "Ähnlichkeit %.2f";
 "capture.tooFar" = "Etwas zu weit, dreh ein Stück zurück";
 "capture.unclear" = "Noch nicht eindeutig, halt kurz still";
+"capture.saving" = "Wird gespeichert …";

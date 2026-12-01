@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item?.menu = menu
         model.probeKeychain()
         controller = UnlockController(model: model)
+        SharedEmbedder.shared.preload()
         model.objectWillChange.merge(with: updater.objectWillChange)
             .receive(on: RunLoop.main).sink { [weak self] _ in self?.updateIcon() }.store(in: &bag)
         updateIcon()

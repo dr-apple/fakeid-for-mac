@@ -1,54 +1,63 @@
 import AVFoundation
 import FakeIDCore
 
-/// Camera + detector + embedder. One owner at a time; callbacks arrive on the
-/// camera queue.
-final class Scanner {
-    struct Frame {
-        let time: TimeInterval
-        let face: FaceObservation?
-        let vector: [Float]?
+/// One model for the whole app: loading takes seconds on older Macs.
+final class SharedEmbedder {
+    static let shared = SharedEmbedder()
+    private let lock = NSLock()
+    private var embedder: FaceEmbedder?
+
+    func embed(_ buffer: CVPixelBuffer, _ points: FacePoints) throws -> [Float] {
+        try lock.withLock { try load().embed(buffer, points: points) }
     }
 
-    let camera = Camera()
-    private let detector = FaceDetector()
-    private var embedder: FaceEmbedder?
-    private(set) var isRunning = false
-    /// Two model runs per frame at most are pointless; this saves power.
-    private let embedInterval: TimeInterval = 0.08
-    private var lastEmbed: TimeInterval = 0
+    func preload() {
+        DispatchQueue.global(qos: .utility).async { [self] in
+            do { try lock.withLock { _ = try load() } } catch { log.error("model: \(error.localizedDescription)") }
+        }
+    }
 
+    private func load() throws -> FaceEmbedder {
+        if let embedder { return embedder }
+        guard let url = AppInfo.modelURL else { throw CocoaError(.fileNoSuchFile) }
+        let e = try FaceEmbedder(modelURL: url)
+        log.notice("model on \(e.engine), \(Int(e.milliseconds)) ms per face")
+        embedder = e
+        return e
+    }
+}
+
+/// Camera + pipeline. start() and stop() belong on the main thread and return
+/// at once; callbacks arrive on a background queue.
+final class Scanner {
+    typealias Pipeline = FramePipeline<CVPixelBuffer, FaceObservation, [Float]>
+
+    let camera = Camera()
+    private(set) var isRunning = false
+    private let pipeline: Pipeline
     static let minFaceWidth: CGFloat = 90
 
-    /// Must be called on the main thread.
-    func start(deviceID: String?, onFrame: @escaping (Frame) -> Void, onError: @escaping (Error) -> Void) {
+    init() {
+        let detector = FaceDetector()
+        pipeline = Pipeline(detect: { buffer in
+            guard let f = try detector.detect(in: buffer), f.widthInPixels >= Scanner.minFaceWidth else { return nil }
+            return f
+        }, embed: { buffer, face in
+            abs(face.yaw) < PoseGuide.maxYaw ? try SharedEmbedder.shared.embed(buffer, face.points) : nil
+        })
+    }
+
+    func start(deviceID: String?, onFrame: @escaping (Pipeline.Output) -> Void, onError: @escaping (Error) -> Void) {
         guard !isRunning else { return }
         isRunning = true
-        lastEmbed = 0
-        camera.start(deviceID: deviceID, onFrame: { [self] buffer, time in
-            do {
-                if embedder == nil {
-                    guard let url = AppInfo.modelURL else { throw CocoaError(.fileNoSuchFile) }
-                    embedder = try FaceEmbedder(modelURL: url)
-                }
-                guard let face = try detector.detect(in: buffer), face.widthInPixels >= Self.minFaceWidth else {
-                    return onFrame(Frame(time: time, face: nil, vector: nil))
-                }
-                var vector: [Float]?
-                if time - lastEmbed >= embedInterval, abs(face.yaw) < PoseGuide.maxYaw {
-                    lastEmbed = time
-                    vector = try embedder?.embed(buffer, points: face.points)
-                }
-                onFrame(Frame(time: time, face: face, vector: vector))
-            } catch {
-                onError(error)
-            }
-        }, onError: onError)
+        pipeline.start(onOutput: onFrame, onError: onError)
+        camera.start(deviceID: deviceID, onFrame: { [pipeline] in pipeline.submit($0, time: $1) }, onError: onError)
     }
 
     func stop() {
         guard isRunning else { return }
-        camera.stop()
         isRunning = false
+        pipeline.stop()
+        camera.stop()
     }
 }

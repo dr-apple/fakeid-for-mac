@@ -222,8 +222,13 @@ final class UpdateTests: XCTestCase {
 final class PoseGuideTests: XCTestCase {
     let me: [Float] = [1, 0], other: [Float] = [0, 1]
 
+    @discardableResult
+    func feed(_ g: inout PoseGuide, _ t: Double, _ yaw: Double, _ pitch: Double, _ v: [Float]?) -> PoseGuide.Hint {
+        g.feed(time: t, yaw: yaw, pitch: pitch, sample: v.map { .init(time: t, yaw: yaw, pitch: pitch, vector: $0) })
+    }
+
     func run(_ g: inout PoseGuide, from t: Double, yaw: Double, pitch: Double, frames: Int = 40) -> Double {
-        for i in 0..<frames { _ = g.feed(time: t + Double(i) * 0.1, yaw: yaw, pitch: pitch, vector: me) }
+        for i in 0..<frames { feed(&g, t + Double(i) * 0.1, yaw, pitch, me) }
         return t + Double(frames) * 0.1
     }
 
@@ -262,9 +267,92 @@ final class PoseGuideTests: XCTestCase {
     func testHintsAndSecondPerson() {
         var g = PoseGuide()
         _ = run(&g, from: 0, yaw: 0, pitch: 0, frames: 12)
-        XCTAssertEqual(g.feed(time: 2, yaw: 0.05, pitch: 0, vector: me), .further)
-        XCTAssertEqual(g.feed(time: 2.1, yaw: 0.7, pitch: 0, vector: nil), .tooFar)
-        XCTAssertEqual(g.feed(time: 2.2, yaw: 0.3, pitch: 0, vector: other), .unclear)
+        XCTAssertEqual(feed(&g, 2, 0.05, 0, me), .further)
+        XCTAssertEqual(feed(&g, 2.1, 0.7, 0, nil), .tooFar)
+        XCTAssertEqual(feed(&g, 2.2, 0.3, 0, other), .unclear)
         XCTAssertEqual(g.vectors.count, 4)
+    }
+}
+
+final class PipelineTests: XCTestCase {
+    /// Regression: on a slow Mac frames piled up and the window froze.
+    func testSlowMacDropsFramesAndStopsAtOnce() {
+        let lock = NSLock()
+        var detecting = 0, embedding = 0, maxDetecting = 0, maxEmbedding = 0, outputs = 0, samples = 0
+        let p = FramePipeline<Int, Int, Int>(detect: { b in
+            lock.withLock { detecting += 1; maxDetecting = max(maxDetecting, detecting) }
+            usleep(30_000)
+            lock.withLock { detecting -= 1 }
+            return b
+        }, embed: { b, _ in
+            lock.withLock { embedding += 1; maxEmbedding = max(maxEmbedding, embedding) }
+            usleep(300_000)
+            lock.withLock { embedding -= 1 }
+            return b
+        })
+        p.start(onOutput: { o in
+            lock.withLock { outputs += 1; if let s = o.sample { samples += 1; XCTAssertLessThan(s.time, o.time); XCTAssertEqual(s.face, s.vector) } }
+        }, onError: { _ in XCTFail() })
+        var accepted = 0
+        for i in 0..<150 {
+            let t = Date()
+            if p.submit(i, time: Double(i) * 0.01) { accepted += 1 }
+            XCTAssertLessThan(Date().timeIntervalSince(t), 0.02)
+            usleep(10_000)
+        }
+        let t = Date()
+        p.stop()
+        XCTAssertLessThan(Date().timeIntervalSince(t), 0.02)
+        let after = lock.withLock { outputs }
+        usleep(500_000)
+        lock.withLock {
+            XCTAssertLessThan(accepted, 100)
+            XCTAssertGreaterThan(outputs, 10, "detection must not wait for the slow embedding")
+            XCTAssertGreaterThan(samples, 1)
+            XCTAssertEqual(maxDetecting, 1)
+            XCTAssertEqual(maxEmbedding, 1)
+            XCTAssertLessThanOrEqual(outputs - after, 1)
+        }
+        XCTAssertFalse(p.submit(1, time: 99))
+    }
+
+    func testRestartDoesNotSeeOldSample() {
+        let gate = DispatchSemaphore(value: 0), got = expectation(description: "frame")
+        got.assertForOverFulfill = false
+        let p = FramePipeline<Int, Int, Int>(detect: { $0 }, embed: { b, _ in gate.wait(); return b })
+        p.start(onOutput: { _ in got.fulfill() }, onError: { _ in })
+        p.submit(1, time: 0)
+        wait(for: [got], timeout: 2)
+        p.stop()
+        let second = expectation(description: "second")
+        p.start(onOutput: { o in XCTAssertNil(o.sample); second.fulfill() }, onError: { _ in })
+        gate.signal()
+        usleep(100_000)
+        p.submit(2, time: 1)
+        wait(for: [second], timeout: 2)
+        gate.signal()
+    }
+}
+
+final class LateSampleTests: XCTestCase {
+    let box = CGRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)
+
+    func testSampleFromBeforeTrackingIsIgnored() {
+        var s = UnlockSession(threshold: 0.5, requiresBlink: false)
+        for i in 0..<10 {
+            XCTAssertEqual(s.feed(FrameInput(time: 1 + Double(i) / 30, box: box, openness: 0.3, proportion: 1.1,
+                                             similarity: 0.9, sampleTime: 0.9)), .searching)
+        }
+    }
+
+    func testSampleFromBeforeBlinkDoesNotConfirm() {
+        var s = UnlockSession(threshold: 0.5, requiresBlink: true)
+        func f(_ i: Int, _ open: Double, _ sim: Float?, _ t: Int) -> FrameInput {
+            FrameInput(time: Double(i) / 30, box: box, openness: open, proportion: 1.1, similarity: sim, sampleTime: Double(t) / 30)
+        }
+        for i in 0..<10 { _ = s.feed(f(i, 0.3, 0.9, i)) }
+        for i in 10..<14 { _ = s.feed(f(i, 0.1, nil, i)) }
+        XCTAssertEqual(s.feed(f(14, 0.3, 0.9, 9)), .waitingForBlink)
+        XCTAssertEqual(s.feed(f(15, 0.3, 0.9, 15)), .accepted)
     }
 }

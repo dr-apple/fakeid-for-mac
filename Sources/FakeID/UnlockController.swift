@@ -83,14 +83,15 @@ final class UnlockController {
         scanDeadline = now + AttemptPolicy.scanTimeout
         // The network is looked up per scan, never cached from before locking.
         var session = UnlockSession(threshold: model.threshold, requiresBlink: !model.currentNetworkTrusted)
-        var done = false
+        var done = false // only touched by the pipeline's serial queue
         scanner.start(deviceID: model.cameraID, onFrame: { [weak self] frame in
             guard !done else { return }
             let verdict: UnlockSession.Verdict
             if let f = frame.face {
                 verdict = session.feed(FrameInput(time: frame.time, box: f.box, openness: f.eyeOpenness,
                                                   proportion: f.points.proportion,
-                                                  similarity: frame.vector.map(face.similarity)))
+                                                  similarity: frame.sample.map { face.similarity(to: $0.vector) },
+                                                  sampleTime: frame.sample?.time))
             } else {
                 verdict = session.feedNoFace()
             }

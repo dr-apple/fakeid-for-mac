@@ -6,8 +6,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     enum Failure: Error { case noDevice, notAllowed, configuration }
 
     let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "fakeid.camera", qos: .userInitiated)
+    /// Starting and stopping must never wait behind frames, hence two queues.
+    private let control = DispatchQueue(label: "fakeid.camera.control", qos: .userInitiated)
+    private let frames = DispatchQueue(label: "fakeid.camera.frames", qos: .userInitiated)
+    private let lock = NSLock()
     private var onFrame: ((CVPixelBuffer, TimeInterval) -> Void)?
+    private var wanted = 0
     private let output = AVCaptureVideoDataOutput()
 
     static var devices: [AVCaptureDevice] {
@@ -23,12 +27,18 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     func start(deviceID: String?, onFrame: @escaping (CVPixelBuffer, TimeInterval) -> Void,
                onError: @escaping (Error) -> Void) {
-        queue.async { [self] in
+        let run = lock.withLock { () -> Int in
+            wanted += 1
+            self.onFrame = onFrame
+            return wanted
+        }
+        control.async { [self] in
+            // Stopped again before it got here.
+            guard lock.withLock({ wanted == run }) else { return }
             do {
                 guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { throw Failure.notAllowed }
                 guard let device = Self.preferred(id: deviceID) else { throw Failure.noDevice }
                 try configure(device)
-                self.onFrame = onFrame
                 session.startRunning()
             } catch {
                 onError(error)
@@ -36,12 +46,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
 
-    /// Returns only once no further frame can arrive.
+    /// Frames end at once, the camera itself a moment later.
     func stop() {
-        queue.sync {
+        lock.withLock {
+            wanted += 1
             onFrame = nil
-            if session.isRunning { session.stopRunning() }
         }
+        control.async { [self] in if session.isRunning { session.stopRunning() } }
     }
 
     private func configure(_ device: AVCaptureDevice) throws {
@@ -55,7 +66,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if !session.outputs.contains(output) {
             output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             output.alwaysDiscardsLateVideoFrames = true
-            output.setSampleBufferDelegate(self, queue: queue)
+            output.setSampleBufferDelegate(self, queue: frames)
             guard session.canAddOutput(output) else { throw Failure.configuration }
             session.addOutput(output)
         }
@@ -63,6 +74,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
-        onFrame?(buffer, CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+        let handler = lock.withLock { onFrame }
+        handler?(buffer, CMSampleBufferGetPresentationTimeStamp(sample).seconds)
     }
 }

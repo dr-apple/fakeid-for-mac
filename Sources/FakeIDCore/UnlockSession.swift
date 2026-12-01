@@ -6,15 +6,19 @@ public struct FrameInput {
     public var box: CGRect
     public var openness: Double
     public var proportion: Double
-    /// nil if this frame was not compared.
+    /// nil if no comparison has finished since the last frame.
     public var similarity: Float?
+    /// When the compared picture was taken; may be earlier than `time`.
+    public var sampleTime: TimeInterval
 
-    public init(time: TimeInterval, box: CGRect, openness: Double, proportion: Double, similarity: Float?) {
+    public init(time: TimeInterval, box: CGRect, openness: Double, proportion: Double, similarity: Float?,
+                sampleTime: TimeInterval? = nil) {
         self.time = time
         self.box = box
         self.openness = openness
         self.proportion = proportion
         self.similarity = similarity
+        self.sampleTime = sampleTime ?? time
     }
 }
 
@@ -27,12 +31,13 @@ public struct UnlockSession {
     public let requiresBlink: Bool
     public var matchesNeeded = 3
     public var missesUntilRejected = 25
-    public var maxGap: TimeInterval = 0.4
+    public var maxGap: TimeInterval = 0.7
 
     private var matches = 0
     private var misses = 0
     private var totalMisses = 0
     private var last: FrameInput?
+    private var trackStart = -Double.infinity
     private var blink = BlinkDetector()
     private var blinkedAt: TimeInterval?
 
@@ -48,9 +53,12 @@ public struct UnlockSession {
 
     public mutating func feed(_ f: FrameInput) -> Verdict {
         if let last, f.time - last.time > maxGap || jumped(last.box, f.box) { restart() }
+        if last == nil { trackStart = f.time }
         last = f
 
-        if let s = f.similarity {
+        // A result from before this face was tracked says nothing about it.
+        let similarity = f.sampleTime >= trackStart ? f.similarity : nil
+        if let s = similarity {
             if s >= threshold {
                 matches += 1
                 misses = 0
@@ -68,7 +76,7 @@ public struct UnlockSession {
         guard matches >= matchesNeeded else { return .searching }
         if !requiresBlink { return .accepted }
         // The face must be confirmed once more after the blink.
-        guard let b = blinkedAt, f.time >= b, let s = f.similarity, s >= threshold else { return .waitingForBlink }
+        guard let b = blinkedAt, f.sampleTime >= b, let s = similarity, s >= threshold else { return .waitingForBlink }
         return .accepted
     }
 

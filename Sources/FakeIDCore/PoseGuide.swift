@@ -6,6 +6,17 @@ public struct PoseGuide {
     public enum Pose: CaseIterable { case front, left, right, up, down }
     public enum Hint: Equatable { case hold, further, tooFar, unclear }
 
+    public struct Sample {
+        public let time, yaw, pitch: Double
+        public let vector: [Float]
+        public init(time: Double, yaw: Double, pitch: Double, vector: [Float]) {
+            self.time = time
+            self.yaw = yaw
+            self.pitch = pitch
+            self.vector = vector
+        }
+    }
+
     public static let perPose = 4
     public static let timeout: TimeInterval = 12
     public static let maxYaw = 0.65
@@ -26,22 +37,24 @@ public struct PoseGuide {
         (Double(index) + Double(inPose) / Double(Self.perPose)) / Double(Pose.allCases.count)
     }
 
-    /// `vector` is nil for frames that were not embedded.
-    public mutating func feed(time: TimeInterval, yaw: Double, pitch: Double, vector: [Float]?) -> Hint {
+    /// `yaw` and `pitch` are live, the sample may be from a slightly older frame.
+    public mutating func feed(time: TimeInterval, yaw: Double, pitch: Double, sample: Sample?) -> Hint {
         guard let pose else { return .hold }
         let start = poseStart ?? time
         poseStart = start
         if pose != .front, time - start > Self.timeout { next(); return .hold }
-        if abs(yaw) >= Self.maxYaw { return .tooFar }
-        guard fits(pose, yaw, pitch) else { return .further }
-        guard let vector, time - lastTaken >= 0.2 else { return .hold }
+        let live: Hint = abs(yaw) >= Self.maxYaw ? .tooFar : fits(pose, yaw, pitch) ? .hold : .further
+        // From before this pose was asked for: it would count twice.
+        guard let sample, sample.time >= start, sample.time - lastTaken >= 0.2,
+              abs(sample.yaw) < Self.maxYaw, fits(pose, sample.yaw, sample.pitch) else { return live }
+        let (vector, yaw, pitch) = (sample.vector, sample.yaw, sample.pitch)
         // Compared with every vector so far: a turned head resembles the
         // previous pose more than the first frame.
         if !vectors.isEmpty, (vectors.map { Embedding.similarity($0, vector) }.max() ?? -1) < Self.consistency {
             return .unclear
         }
         vectors.append(vector)
-        lastTaken = time
+        lastTaken = sample.time
         inPose += 1
         switch pose {
         case .front: frontYaws.append(yaw); frontPitches.append(pitch)

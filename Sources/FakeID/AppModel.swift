@@ -94,10 +94,15 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    func saveFace(_ vectors: [[Float]]) throws {
-        guard let key = try Keychain.faceKey(create: true, interactive: true) else { return }
-        try store.save(Enrollment(modelID: AppInfo.modelID, vectors: vectors), key: key)
+    /// Keychain and disk may be slow or show a dialog, so not on the main thread.
+    func saveFace(_ vectors: [[Float]]) async throws {
+        let store = store
+        try await Task.detached {
+            guard let key = try Keychain.faceKey(create: true, interactive: true) else { throw CocoaError(.fileWriteUnknown) }
+            try store.save(Enrollment(modelID: AppInfo.modelID, vectors: vectors), key: key)
+        }.value
         refresh()
+        probeKeychain()
     }
 
     func loadFace(interactive: Bool) throws -> Enrollment? {

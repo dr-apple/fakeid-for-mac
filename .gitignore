@@ -1,0 +1,8 @@
+.build/
+build/
+*.mlmodelc
+*.mlpackage
+*.onnx
+venv/
+.DS_Store
+.claude/

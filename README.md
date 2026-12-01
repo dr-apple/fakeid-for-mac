@@ -1,0 +1,95 @@
+<img src="docs/icon.png" width="96" align="left" alt="">
+
+# FakeID for Mac
+
+**English** · [Deutsch](README.de.md)
+
+Unlocks your Mac's lock screen when the webcam recognises you. Free, open source, entirely on your Mac.
+
+<br clear="left">
+
+> **A convenience, not a safe.** A webcam has no depth sensor. A good video of you can fool it, and on a trusted network so can a printed photo. If that is not acceptable, do not use this.
+
+> **Status: 0.x, early.** The matching, the security logic and the updater are tested automatically. Unlocking on real lock screens still needs testing on many Macs: please report what you see.
+
+## How it works
+
+1. You wake the locked Mac. Only now does the camera turn on, for two minutes at most. Locking by hand while you sit in front of it is not undone: the first five seconds of input are ignored.
+2. Apple's Vision framework finds your face, [AuraFace](https://huggingface.co/fal/AuraFace-v1) turns it into 512 numbers on the Neural Engine, and these are compared with your enrolment.
+3. You blink. On networks you marked as trusted you need not.
+4. FakeID types your password, checking before each key that the screen is still locked.
+
+## Safeguards
+
+- Nothing is uploaded. The only network traffic is the update check on GitHub.
+- The face is stored as numbers, never as a picture, AES-GCM encrypted with a key in the Keychain; the file is readable only by you.
+- The password is in your login Keychain and is verified by macOS before it is stored.
+- Several matching frames in a row of the same, continuously tracked face are required, and again after the blink.
+- Enrolling a face, trusting a network and relaxing recognition need Touch ID or your password.
+- Two refused passwords turn FakeID off until you save the password again. Five scans of unknown faces turn it off until you unlock by hand.
+- Hardened runtime, no third-party libraries.
+
+### What it does not protect against
+
+- Video replays and masks, see above. The blink check stops plain photos, nothing more.
+- Software already running under your account. It can change FakeID's settings, for example.
+- The first login after a restart. FileVault always needs the password itself.
+- Trusted networks are recognised by the router's hardware address, which an attacker can imitate.
+
+## Accuracy
+
+Measured with `fakeid-bench`, i.e. the app's own pipeline, on the 6000 pairs of [LFW](http://vis-www.cs.umass.edu/lfw/) (6 without a detected face), one image against one image:
+
+| Threshold | Strangers accepted | Right person missed |
+|---|---|---|
+| 0.30 | 0.067 % | 1.8 % |
+| 0.35 | 0.033 % | 3.6 % |
+| **0.45 (default)** | 0 of 2997 | 11.7 % |
+| **0.55 (strict)** | 0 of 2997 | 32.8 % |
+
+The highest score of two different people was 0.354. 2997 pairs can show a rate below about 0.1 %, not more, and close relatives are not covered. In the app you are compared with 20 vectors taken by your own camera, many times per second, so misses should be rarer.
+
+## Install
+
+Requires macOS 14 or later and a camera.
+
+1. Download the ZIP from [Releases](https://github.com/dr-apple/fakeid-for-mac/releases/latest) and move `FakeID.app` to `/Applications`.
+2. The app is signed with a self-made certificate and **not notarized by Apple**, so macOS blocks the first start. Either allow it under System Settings → Privacy & Security → *Open Anyway*, or run:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/FakeID.app
+   ```
+   If you prefer not to trust a binary, build it yourself (below).
+3. Follow the four steps in the window, then use *Test Recognition*.
+
+### Uninstall
+
+*Security → Delete All Data*, turn off *Open at login*, quit, and delete the app.
+
+## Updates
+
+FakeID checks GitHub every six hours (can be turned off) and installs when you say so. All of this must hold:
+
+1. `update.json` carries a valid Ed25519 signature by the key built into your copy,
+2. the version is newer,
+3. the archive has the size and SHA-256 named there,
+4. the new app satisfies the signing requirement of the running one.
+
+macOS ties the Keychain items of apps without an Apple team ID to the exact build. The old version therefore hands the items over to the new one through an anonymous pipe, after checking the signature of the running process (`Sources/FakeID/Handover.swift`).
+
+## Build
+
+```bash
+git clone https://github.com/dr-apple/fakeid-for-mac && cd fakeid-for-mac
+swift test
+./build.sh install
+```
+
+`build.sh` fetches the converted model and checks its hash. To convert it yourself see `scripts/convert_model.py`. Self-built copies are signed ad hoc: they cannot install updates and lose their permissions with each rebuild. `scripts/setup-signing.sh` creates your own identity; forks should do that and change the URLs.
+
+Maintainer: `./release.sh 1.2.0 "What is new"`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). AuraFace is Apache-2.0, see [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Inspired by the idea of [FaceUnlock](https://faceunlock.arvidson.tech/) by Arvidson Tech; written from scratch, no code or assets shared, not affiliated. Not affiliated with Apple.

@@ -8,6 +8,10 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 
 <br clear="left">
 
+[![Video: “Face ID für jeden Mac” – FakeID for Mac on YouTube](docs/video.jpg)](https://youtu.be/1__aYn6X0UU)
+
+▶ **[Watch on YouTube](https://youtu.be/1__aYn6X0UU)** (German, about 3½ minutes, YouTube can auto-translate the subtitles): how it works, setup, unlocking, the light check against photos and videos, password dialogs and the safeguards. There is also a [40-second Short](https://youtube.com/shorts/5XxtqTSALYA).
+
 > **A convenience, not a safe.** A webcam has no depth sensor. The light check (below) is meant to stop photos and videos on a phone, but a determined attacker with a mask or special equipment may still get through, and on a trusted network a printed photo is enough. If that is not acceptable, do not use this.
 
 > **Status: 0.x, early.** The matching, the security logic and the updater are tested automatically. Enrolment and lock screen unlocking have been confirmed on an Intel Mac with macOS 15; filling password dialogs is new and not yet confirmed on real Macs. Please report what you see.

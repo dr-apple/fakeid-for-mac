@@ -8,6 +8,10 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 
 <br clear="left">
 
+[![Video: „Face ID für jeden Mac“ – FakeID for Mac auf YouTube](docs/video.jpg)](https://youtu.be/1__aYn6X0UU)
+
+▶ **[Video auf YouTube ansehen](https://youtu.be/1__aYn6X0UU)** (gut 3½ Minuten): So funktioniert es, Einrichtung, Entsperren, die Lichtprüfung gegen Fotos und Videos, Passwortfenster und die Sicherungen. Dazu gibt es einen [40-Sekunden-Short](https://youtube.com/shorts/5XxtqTSALYA).
+
 > **Komfort, kein Tresor.** Eine Webcam hat keinen Tiefensensor. Die Lichtprüfung (unten) soll Fotos und Videos auf dem Handy aufhalten, mit einer Maske oder Spezialausrüstung kann ein entschlossener Angreifer aber trotzdem durchkommen, und in einem vertrauten Netzwerk reicht ein ausgedrucktes Foto. Ist das für dich nicht akzeptabel, nutze FakeID nicht.
 
 > **Stand: 0.x, früh.** Gesichtsvergleich, Sicherheitslogik und Updater werden automatisch getestet. Einrichtung und Entsperren am Sperrbildschirm sind auf einem Intel-Mac mit macOS 15 bestätigt; das Ausfüllen von Passwortfenstern ist neu und noch nicht auf echten Macs bestätigt. Rückmeldungen sind willkommen.

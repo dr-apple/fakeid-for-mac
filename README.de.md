@@ -19,6 +19,8 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 3. Du blinzelst. In Netzwerken, denen du vertraust, entfällt das.
 4. FakeID tippt dein Passwort und prüft vor jeder Taste, ob der Bildschirm noch gesperrt ist.
 
+Eine Statuszeile auf dem Sperrbildschirm zeigt, was gerade passiert (in die Kamera schauen, blinzeln, entsperren, nicht erkannt oder warum FakeID aus ist). macOS blendet dort App-Fenster aus, daher nutzt sie eine nicht dokumentierte Ebene des WindowServers; sie lässt sich unter *Allgemein* abschalten und bleibt einfach weg, falls ein macOS-Update diese Ebene entfernt.
+
 ## Passwortfenster (standardmäßig aus)
 
 FakeID kann auch die eigenen Passwortfenster von macOS ausfüllen: Administrator-Abfragen, Systemeinstellungen, Schlüsselbund, die Passwörter-App. Unter *Sicherheit* einschalten, dann bei offenem Fenster **⌃⌥⌘F** drücken (oder den eingeblendeten Knopf) und blinzeln.

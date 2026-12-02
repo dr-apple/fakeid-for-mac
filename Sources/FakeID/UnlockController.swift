@@ -43,6 +43,7 @@ final class UnlockController {
 
     @objc private func didUnlock() {
         stopScan()
+        LockOverlay.shared.hide()
         timer?.invalidate()
         timer = nil
         gate.unlocked()
@@ -56,17 +57,22 @@ final class UnlockController {
         model.probeKeychain()
     }
 
-    @objc private func didSleep() { gate.displaySlept(); stopScan() }
+    @objc private func didSleep() { gate.displaySlept(); stopScan(); LockOverlay.shared.hide() }
     @objc private func didWake() { gate.displayWoke() }
 
     private func tick() {
         guard Screen.isLocked, !Screen.isDisplayAsleep else { return stopScan() }
         if scanner.isRunning {
-            if now > scanDeadline { stopScan() }
+            if now > scanDeadline {
+                stopScan()
+                LockOverlay.shared.show(.timeout, linger: 4)
+            }
             return
         }
-        guard !typing, !awaitingResult, model.status == .ready else { return }
-        if gate.shouldStart(now: now, lastInput: now - Screen.secondsSinceInput) { startScan() }
+        guard !typing, !awaitingResult, model.enabled, model.status != .incomplete else { return }
+        guard gate.shouldStart(now: now, lastInput: now - Screen.secondsSinceInput) else { return }
+        // Say why nothing happens instead of staying silent.
+        if model.status == .ready { startScan() } else { LockOverlay.shared.show(.off(model.status.text), linger: 5) }
     }
 
     private func startScan() {
@@ -84,6 +90,8 @@ final class UnlockController {
         // The network is looked up per scan, never cached from before locking.
         var session = UnlockSession(threshold: model.threshold, requiresBlink: !model.currentNetworkTrusted)
         var done = false // only touched by the pipeline's serial queue
+        var shown = UnlockSession.Verdict.searching
+        LockOverlay.shared.show(.look)
         scanner.start(deviceID: model.cameraID, onFrame: { [weak self] frame in
             guard !done else { return }
             let verdict: UnlockSession.Verdict
@@ -94,6 +102,13 @@ final class UnlockController {
                                                   sampleTime: frame.sample?.time))
             } else {
                 verdict = session.feedNoFace()
+            }
+            if verdict != shown {
+                shown = verdict
+                let m: LockOverlay.Message = verdict == .waitingForBlink ? .blink : .look
+                if verdict == .searching || verdict == .waitingForBlink {
+                    DispatchQueue.main.async { MainActor.assumeIsolated { if self?.generation == run { LockOverlay.shared.show(m) } } }
+                }
             }
             guard verdict == .accepted || verdict == .rejected else { return }
             done = true
@@ -107,7 +122,12 @@ final class UnlockController {
     private func finish(_ verdict: UnlockSession.Verdict, run: Int) {
         guard run == generation, scanner.isRunning else { return }
         stopScan()
-        if verdict == .rejected { model.policy.scanRejected(); return }
+        if verdict == .rejected {
+            model.policy.scanRejected()
+            LockOverlay.shared.show(.rejected, linger: 4)
+            return
+        }
+        LockOverlay.shared.show(.unlocking, linger: 6)
         typing = true
         Task { await unlock(); typing = false; gate.scanEnded(at: now) }
     }

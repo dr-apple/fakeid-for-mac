@@ -120,3 +120,10 @@
 "prompt.supported" = "%@, wird unterstützt";
 "prompt.noField" = "Kein Passwortfeld aktiv. Erst hineinklicken; bei Touch ID „Passwort verwenden“ wählen.";
 "test.field" = "Aktives Passwortfeld";
+"overlay.look" = "FakeID: Schau in die Kamera";
+"overlay.blink" = "FakeID: Erkannt, jetzt blinzeln";
+"overlay.unlocking" = "FakeID: Entsperre …";
+"overlay.rejected" = "FakeID: Nicht erkannt, bitte Passwort eingeben";
+"overlay.timeout" = "FakeID: Kamera aus, Taste drücken für neuen Versuch";
+"overlay.toggle" = "Status auf dem Sperrbildschirm zeigen";
+"overlay.detail" = "Nutzt einen nicht dokumentierten Teil von macOS und kann nach einem Update ausfallen. Wer vor dem Mac steht, sieht, dass FakeID läuft.";

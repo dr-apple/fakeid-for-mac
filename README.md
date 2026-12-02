@@ -19,6 +19,8 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 3. You blink. On networks you marked as trusted you need not.
 4. FakeID types your password, checking before each key that the screen is still locked.
 
+A status line on the lock screen shows what is happening (look at the camera, blink, unlocking, not recognised, or why FakeID is off). macOS hides app windows there, so this uses an undocumented WindowServer layer; it can be turned off under *General* and simply stays away if a macOS update removes that layer.
+
 ## Password dialogs (off by default)
 
 FakeID can also fill in macOS's own password dialogs: administrator requests, System Settings, the Keychain, the Passwords app. Switch it on under *Security*, then press **⌃⌥⌘F** (or the button that appears) while a dialog is open, and blink.

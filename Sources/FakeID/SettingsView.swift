@@ -185,6 +185,11 @@ private struct GeneralTab: View {
         Form {
             Section {
                 Toggle(L("menu.enabled"), isOn: $model.enabled)
+                Toggle(isOn: Binding(get: { UserDefaults.standard.object(forKey: "lockOverlay") as? Bool ?? true },
+                                     set: { UserDefaults.standard.set($0, forKey: "lockOverlay"); model.objectWillChange.send() })) {
+                    Text(L("overlay.toggle"))
+                    Text(L("overlay.detail"))
+                }
                 Toggle(L("login"), isOn: Binding(get: { model.launchAtLogin }, set: model.setLaunchAtLogin))
                 Picker(L("camera"), selection: $model.cameraID) {
                     Text(L("camera.auto")).tag(String?.none)

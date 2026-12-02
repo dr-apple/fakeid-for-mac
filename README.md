@@ -21,11 +21,11 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 
 ## Password dialogs (off by default)
 
-FakeID can also fill in macOS's own password dialogs: administrator requests, System Settings, the Keychain. Switch it on under *Security*, then press **⌃⌥⌘F** (or the button that appears) while a dialog is open, and blink.
+FakeID can also fill in macOS's own password dialogs: administrator requests, System Settings, the Keychain, the Passwords app. Switch it on under *Security*, then press **⌃⌥⌘F** (or the button that appears) while a dialog is open, and blink.
 
 - **Nothing happens without the shortcut or button.** Any program can open a genuine administrator dialog. If your face alone were enough, malware could have it confirmed while you read your mail. Read what the dialog is for: FakeID cannot judge that.
 - The blink is always required, on trusted networks too.
-- The password only goes to processes signed by Apple as `SecurityAgent` or a LocalAuthentication dialog, which must hold the focused password field. This is checked again before every key. One attempt per dialog.
+- The password only goes to processes signed by Apple as `SecurityAgent`, a LocalAuthentication dialog or the Passwords app, which must hold the focused password field. This is checked again before every key. One attempt per dialog.
 - FakeID never answers its own questions.
 
 Not covered: web pages and other apps' own password fields (on purpose), `sudo` in the Terminal, FileVault and the login window after a restart, and dialogs that show only Touch ID until you choose the password.

@@ -71,7 +71,8 @@ final class PromptFiller: ObservableObject {
     /// Shortcut or button: this is the user's consent.
     func fill() {
         tick()
-        guard state == .offering, let pid = tracker.take(), SystemPrompt.stillFocused(pid) else { return }
+        guard state == .offering else { return explain() }
+        guard let pid = tracker.take(), SystemPrompt.stillFocused(pid) else { return explain() }
         let face: Enrollment
         do {
             guard let e = try model.loadFace(interactive: false) else { return finish(.failed(L("capture.noFace"))) }
@@ -144,6 +145,30 @@ final class PromptFiller: ObservableObject {
             try? await Task.sleep(for: .seconds(2))
             if run == generation { cancel() }
         }
+    }
+
+    /// The shortcut never does nothing silently.
+    private func explain() {
+        guard state == .idle || state == .offering else { return }
+        let reason: String
+        if Screen.isLocked || Account.isConfirming {
+            return
+        } else if model.status != .ready {
+            reason = model.status.text
+        } else if let owner = SystemPrompt.secureInputOwner {
+            reason = tracker.offered == owner ? L("prompt.used") : L("prompt.unsupported", SystemPrompt.name(of: owner))
+        } else {
+            reason = L("prompt.noField")
+        }
+        finish(.failed(reason))
+        showPanel()
+    }
+
+    /// Shown on the Test page.
+    var focusedField: String {
+        guard let owner = SystemPrompt.secureInputOwner else { return L("prompt.noField") }
+        let name = SystemPrompt.name(of: owner)
+        return SystemPrompt.isGenuine(owner) ? L("prompt.supported", name) : L("prompt.unsupported", name)
     }
 
     func cancel() {

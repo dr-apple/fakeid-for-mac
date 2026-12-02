@@ -39,6 +39,9 @@ struct TestTab: View {
                     Label(result.text, systemImage: result.ok ? "checkmark.circle.fill" : "xmark.circle")
                         .foregroundStyle(result.ok ? .green : .red)
                 }
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    LabeledContent(L("test.field"), value: filler.focusedField)
+                }
                 if let last = filler.lastResult { LabeledContent(L("test.last"), value: last) }
             }
             Section(L("test.lock")) {

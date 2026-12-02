@@ -115,3 +115,8 @@
 "test.last" = "Last result";
 "test.lock" = "Lock screen";
 "test.lock.detail" = "Press ⌃⌘Q, wait five seconds, press a key and blink.";
+"prompt.used" = "Already tried once in this dialog. Type the password or open the dialog again.";
+"prompt.unsupported" = "This password field belongs to %@, which FakeID does not fill in.";
+"prompt.supported" = "%@, supported";
+"prompt.noField" = "No password field is active. Click into it first; with Touch ID choose “Use Password”.";
+"test.field" = "Active password field";

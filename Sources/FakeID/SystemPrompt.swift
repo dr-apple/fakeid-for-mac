@@ -4,11 +4,12 @@ import Security
 
 /// Recognises genuine macOS password dialogs.
 enum SystemPrompt {
-    /// Apple's own dialogs only. loginwindow is left out on purpose: the lock
-    /// screen has its own, stricter path.
+    /// Apple's own dialogs, and the Passwords app which asks for the login
+    /// password itself. loginwindow is left out on purpose: the lock screen has
+    /// its own, stricter path.
     private static let requirement: SecRequirement? = {
         let ids = ["com.apple.SecurityAgent", "com.apple.LocalAuthentication.UIAgent",
-                   "com.apple.LocalAuthenticationRemoteService"]
+                   "com.apple.LocalAuthenticationRemoteService", "com.apple.Passwords"]
         let text = "anchor apple and (" + ids.map { "identifier \"\($0)\"" }.joined(separator: " or ") + ")"
         var r: SecRequirement?
         SecRequirementCreateWithString(text as CFString, [], &r)
@@ -44,6 +45,14 @@ enum SystemPrompt {
         let element = value as! AXUIElement
         var owner: pid_t = 0
         guard AXUIElementGetPid(element, &owner) == .success else { return true }
-        return owner == pid
+        // An embedded dialog has the keyboard in the app showing it.
+        return owner == pid || isGenuine(owner)
+    }
+
+    /// For messages: the app's name, else the process name.
+    static func name(of pid: pid_t) -> String {
+        if let n = NSRunningApplication(processIdentifier: pid)?.localizedName { return n }
+        var buffer = [CChar](repeating: 0, count: 256)
+        return proc_name(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : "pid \(pid)"
     }
 }

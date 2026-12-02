@@ -115,3 +115,8 @@
 "test.last" = "Letztes Ergebnis";
 "test.lock" = "Sperrbildschirm";
 "test.lock.detail" = "⌃⌘Q drücken, fünf Sekunden warten, eine Taste drücken und blinzeln.";
+"prompt.used" = "In diesem Fenster schon einmal versucht. Tippe das Passwort oder öffne das Fenster neu.";
+"prompt.unsupported" = "Dieses Passwortfeld gehört zu %@, das füllt FakeID nicht aus.";
+"prompt.supported" = "%@, wird unterstützt";
+"prompt.noField" = "Kein Passwortfeld aktiv. Erst hineinklicken; bei Touch ID „Passwort verwenden“ wählen.";
+"test.field" = "Aktives Passwortfeld";

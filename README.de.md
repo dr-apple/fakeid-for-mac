@@ -21,11 +21,11 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 
 ## Passwortfenster (standardmäßig aus)
 
-FakeID kann auch die eigenen Passwortfenster von macOS ausfüllen: Administrator-Abfragen, Systemeinstellungen, Schlüsselbund. Unter *Sicherheit* einschalten, dann bei offenem Fenster **⌃⌥⌘F** drücken (oder den eingeblendeten Knopf) und blinzeln.
+FakeID kann auch die eigenen Passwortfenster von macOS ausfüllen: Administrator-Abfragen, Systemeinstellungen, Schlüsselbund, die Passwörter-App. Unter *Sicherheit* einschalten, dann bei offenem Fenster **⌃⌥⌘F** drücken (oder den eingeblendeten Knopf) und blinzeln.
 
 - **Ohne Kürzel oder Knopf passiert nichts.** Jedes Programm kann ein echtes Administrator-Fenster öffnen. Würde dein Gesicht allein genügen, könnte Schadsoftware es bestätigen lassen, während du Mails liest. Lies, wofür das Fenster ist: Das kann FakeID nicht beurteilen.
 - Blinzeln ist immer nötig, auch in vertrauten Netzwerken.
-- Das Passwort geht nur an Prozesse, die Apple als `SecurityAgent` oder LocalAuthentication-Fenster signiert hat und die das aktive Passwortfeld besitzen. Das wird vor jeder Taste erneut geprüft. Ein Versuch je Fenster.
+- Das Passwort geht nur an Prozesse, die Apple als `SecurityAgent`, LocalAuthentication-Fenster oder Passwörter-App signiert hat und die das aktive Passwortfeld besitzen. Das wird vor jeder Taste erneut geprüft. Ein Versuch je Fenster.
 - FakeID beantwortet nie seine eigenen Abfragen.
 
 Nicht abgedeckt: Webseiten und eigene Passwortfelder anderer Apps (mit Absicht), `sudo` im Terminal, FileVault und die Anmeldung nach einem Neustart sowie Fenster, die nur Touch ID zeigen, bis du das Passwort wählst.

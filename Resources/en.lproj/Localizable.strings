@@ -85,7 +85,7 @@
 "capture.blink" = "Recognised. Now blink.";
 "capture.similarity" = "Similarity %.2f";
 "capture.tooFar" = "A little too far, turn back a bit";
-"capture.unclear" = "Not clear yet, hold still";
+"capture.unclear" = "Not clear yet (%.2f), hold still";
 "capture.saving" = "Saving…";
 "tab.test" = "Test";
 "auth.prompts" = "fill in macOS password dialogs with your face";

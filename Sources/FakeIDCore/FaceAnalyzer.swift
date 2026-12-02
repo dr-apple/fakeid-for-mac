@@ -2,6 +2,7 @@ import CoreImage
 import CoreML
 import CoreVideo
 import Vision
+import Foundation
 
 public struct FaceObservation {
     public let points: FacePoints
@@ -92,42 +93,57 @@ public final class FaceEmbedder {
         CVPixelBufferCreate(nil, 112, 112, kCVPixelFormatType_32BGRA,
                             [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &buffer)
         guard let buffer else { throw Failure.alignment }
-        Self.fillTestPattern(buffer)
         target = buffer
 
+        /// Two patterns, results joined: one alone could agree by chance.
         func load(_ units: MLComputeUnits) throws -> (MLModel, [Float], Double) {
             let config = MLModelConfiguration()
             config.computeUnits = units
             let m = try MLModel(contentsOf: modelURL, configuration: config)
+            Self.fillTestPattern(buffer, variant: 0)
             _ = try Self.predict(m, buffer) // the first run compiles
             let start = ContinuousClock.now
-            let v = try Self.predict(m, buffer)
+            var v = try Self.predict(m, buffer)
             let d = (ContinuousClock.now - start).components
+            Self.fillTestPattern(buffer, variant: 1)
+            v += try Self.predict(m, buffer)
             return (m, v, Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15)
         }
-        #if arch(arm64)
-        let (m, _, ms) = try load(.cpuAndNeuralEngine)
-        (model, engine, milliseconds) = (m, "neural engine", ms)
-        #else
-        // Intel Macs have no Neural Engine and the CPU is slow. Use the GPU if
-        // it is faster and, checked on a test pattern, gives the same result.
+        // The CPU is always right but slow. A faster unit is only used if it
+        // gives the same result on this very Mac.
         let cpu = try load(.cpuOnly)
-        if let gpu = try? load(.cpuAndGPU), gpu.2 < cpu.2, Embedding.similarity(gpu.1, cpu.1) > 0.995 {
-            (model, engine, milliseconds) = (gpu.0, "gpu", gpu.2)
-        } else {
-            (model, engine, milliseconds) = (cpu.0, "cpu", cpu.2)
-        }
+        #if arch(arm64)
+        let fast = (MLComputeUnits.cpuAndNeuralEngine, "neural engine")
+        #else
+        let fast = (MLComputeUnits.cpuAndGPU, "gpu")
         #endif
+        if let other = try? load(fast.0), other.2 < cpu.2 {
+            let agreement = Embedding.similarity(Array(other.1[..<512]), Array(cpu.1[..<512]))
+                + Embedding.similarity(Array(other.1[512...]), Array(cpu.1[512...]))
+            agreementWithCPU = agreement / 2
+            if agreement / 2 > 0.995 {
+                (model, engine, milliseconds) = (other.0, fast.1, other.2)
+                return
+            }
+        }
+        (model, engine, milliseconds) = (cpu.0, "cpu", cpu.2)
     }
 
-    private static func fillTestPattern(_ b: CVPixelBuffer) {
+    /// How closely the faster unit matched the CPU, if one was tried.
+    public private(set) var agreementWithCPU: Float?
+
+    private static func fillTestPattern(_ b: CVPixelBuffer, variant: Int) {
         CVPixelBufferLockBaseAddress(b, [])
         defer { CVPixelBufferUnlockBaseAddress(b, []) }
         guard let base = CVPixelBufferGetBaseAddress(b)?.assumingMemoryBound(to: UInt8.self) else { return }
         let stride = CVPixelBufferGetBytesPerRow(b)
         for y in 0..<112 {
             for x in 0..<112 {
-                for c in 0..<3 { base[y * stride + x * 4 + c] = UInt8((x * 2 + y * (c + 1) + (x / 14 + y / 14) % 2 * 60) % 256) }
+                for c in 0..<3 {
+                    base[y * stride + x * 4 + c] = variant == 0
+                        ? UInt8((x * 2 + y * (c + 1) + (x / 14 + y / 14) % 2 * 60) % 256)
+                        : UInt8(128 + 100 * sin(Double(x * (c + 2) + y * 3) / 9) * cos(Double(y - x) / 17))
+                }
                 base[y * stride + x * 4 + 3] = 255
             }
         }

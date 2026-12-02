@@ -95,7 +95,7 @@ final class FaceCapture: ObservableObject {
             message = switch hint {
             case .hold, .further: pose.text
             case .tooFar: L("capture.tooFar")
-            case .unclear: L("capture.unclear")
+            case .unclear(let similarity): L("capture.unclear", Double(similarity))
             }
             return
         }

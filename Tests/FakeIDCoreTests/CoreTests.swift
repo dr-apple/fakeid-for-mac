@@ -269,7 +269,7 @@ final class PoseGuideTests: XCTestCase {
         _ = run(&g, from: 0, yaw: 0, pitch: 0, frames: 12)
         XCTAssertEqual(feed(&g, 2, 0.05, 0, me), .further)
         XCTAssertEqual(feed(&g, 2.1, 0.7, 0, nil), .tooFar)
-        XCTAssertEqual(feed(&g, 2.2, 0.3, 0, other), .unclear)
+        XCTAssertEqual(feed(&g, 2.2, 0.3, 0, other), .unclear(0))
         XCTAssertEqual(g.vectors.count, 4)
     }
 }
@@ -382,5 +382,30 @@ final class PromptTrackerTests: XCTestCase {
         t.feed(owner: 7) { $0 == 7 }
         XCTAssertNil(t.feed(owner: 8) { $0 == 7 })
         XCTAssertNil(t.take())
+    }
+}
+
+final class FrontRestartTests: XCTestCase {
+    let me: [Float] = [1, 0], other: [Float] = [0, 1]
+
+    func feed(_ g: inout PoseGuide, _ t: Double, _ v: [Float]) -> PoseGuide.Hint {
+        g.feed(time: t, yaw: 0, pitch: 0, sample: .init(time: t, yaw: 0, pitch: 0, vector: v))
+    }
+
+    /// Regression: a bad first picture blocked enrolment at "look straight ahead".
+    func testBadFirstPictureIsReplaced() {
+        var g = PoseGuide()
+        XCTAssertEqual(feed(&g, 0, other), .hold)
+        XCTAssertEqual(feed(&g, 0.3, me), .unclear(0))
+        for i in 2...10 { _ = feed(&g, Double(i) * 0.3, me) }
+        XCTAssertEqual(g.pose, .left)
+        XCTAssertEqual(g.vectors, [me, me, me, me])
+    }
+
+    func testTwoPeopleTakingTurnsNeverFinishFront() {
+        var g = PoseGuide()
+        for i in 0..<200 { _ = feed(&g, Double(i) * 0.3, i % 2 == 0 ? me : other) }
+        XCTAssertEqual(g.pose, .front)
+        XCTAssertLessThanOrEqual(g.vectors.count, 1)
     }
 }

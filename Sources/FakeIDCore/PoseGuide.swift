@@ -4,7 +4,7 @@ import Foundation
 /// are skipped if they cannot be reached, so that enrolment never hangs.
 public struct PoseGuide {
     public enum Pose: CaseIterable { case front, left, right, up, down }
-    public enum Hint: Equatable { case hold, further, tooFar, unclear }
+    public enum Hint: Equatable { case hold, further, tooFar, unclear(Float) }
 
     public struct Sample {
         public let time, yaw, pitch: Double
@@ -50,8 +50,19 @@ public struct PoseGuide {
         let (vector, yaw, pitch) = (sample.vector, sample.yaw, sample.pitch)
         // Compared with every vector so far: a turned head resembles the
         // previous pose more than the first frame.
-        if !vectors.isEmpty, (vectors.map { Embedding.similarity($0, vector) }.max() ?? -1) < Self.consistency {
-            return .unclear
+        var hint = Hint.hold
+        if !vectors.isEmpty {
+            let best = vectors.map { Embedding.similarity($0, vector) }.max() ?? -1
+            if best < Self.consistency {
+                // While only the front is collected, the newest picture wins:
+                // one bad first picture must not block everything after it.
+                guard pose == .front else { return .unclear(best) }
+                vectors = []
+                inPose = 0
+                frontYaws = []
+                frontPitches = []
+                hint = .unclear(best)
+            }
         }
         vectors.append(vector)
         lastTaken = sample.time
@@ -62,7 +73,7 @@ public struct PoseGuide {
         case .up, .down: if pitchSide == 0 { pitchSide = pitch - frontPitch }
         }
         if inPose == Self.perPose { next() }
-        return .hold
+        return hint
     }
 
     private mutating func next() {

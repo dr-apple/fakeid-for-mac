@@ -10,7 +10,7 @@ import ImageIO
 let args = CommandLine.arguments
 guard args.count == 3 else { print("usage: fakeid-bench <model.mlmodelc> <pairs.txt>"); exit(2) }
 let embedder = try FaceEmbedder(modelURL: URL(fileURLWithPath: args[1]))
-print(embedder.engine, Int(embedder.milliseconds), "ms")
+print(embedder.engine, Int(embedder.milliseconds), "ms, agreement", embedder.agreementWithCPU ?? -1)
 let context = CIContext()
 
 func pixelBuffer(_ path: String) -> CVPixelBuffer? {

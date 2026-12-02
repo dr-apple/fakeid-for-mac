@@ -28,7 +28,7 @@ final class SharedEmbedder {
         if let embedder { return embedder }
         guard let url = AppInfo.modelURL else { throw CocoaError(.fileNoSuchFile) }
         let e = try FaceEmbedder(modelURL: url)
-        log.notice("model on \(e.engine), \(Int(e.milliseconds)) ms per face")
+        log.notice("model on \(e.engine), \(Int(e.milliseconds)) ms per face, agreement \(e.agreementWithCPU ?? -1)")
         embedder = e
         return e
     }

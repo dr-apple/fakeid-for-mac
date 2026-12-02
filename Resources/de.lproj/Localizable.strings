@@ -28,7 +28,7 @@
 "done" = "Fertig";
 "save" = "Sichern";
 "remove" = "Entfernen";
-"test.detail" = "Ausprobieren, ohne zu sperren. Blinzeln ist hier immer nötig.";
+"test.detail" = "Ausprobieren, ohne zu sperren. Blinzeln und Lichtprüfung sind hier immer nötig.";
 "test.button" = "Erkennung testen …";
 "keychain.explain" = "Nach einem Update fragt macOS eventuell einmal nach. Mac-Passwort eingeben und „Immer erlauben“ wählen.";
 "keychain.grant" = "Zugriff erlauben …";
@@ -103,7 +103,7 @@
 "test.keychain" = "Schlüsselbund ohne Nachfrage lesbar";
 "test.engine" = "Gesichtsmodell";
 "test.loading" = "Wird geladen …";
-"test.face" = "Erkennung und Blinzeln";
+"test.face" = "Erkennung, Blinzeln und Licht";
 "test.prompt" = "Passwortfenster";
 "test.prompt.detail" = "Öffnet ein echtes macOS-Fenster. %@ drücken, in die Kamera schauen und blinzeln. Am Mac wird nichts geändert.";
 "test.prompt.admin" = "Administrator-Fenster";
@@ -127,3 +127,10 @@
 "overlay.timeout" = "FakeID: Kamera aus, Taste drücken für neuen Versuch";
 "overlay.toggle" = "Status auf dem Sperrbildschirm zeigen";
 "overlay.detail" = "Nutzt einen nicht dokumentierten Teil von macOS und kann nach einem Update ausfallen. Wer vor dem Mac steht, sieht, dass FakeID läuft.";
+"light" = "Lichtprüfung gegen Fotos und Videos";
+"light.detail" = "Nach dem Blinzeln leuchtet der Bildschirm kurz rot und blau in zufälliger Reihenfolge. Ein echtes Gesicht wirft das Licht zurück, ein Handydisplay kaum. Bei sehr hellem Tageslicht schwächer.";
+"overlay.light" = "FakeID: Lichtprüfung, bitte still halten";
+"overlay.noLight" = "FakeID: Lichtprüfung nicht bestanden, bitte Passwort eingeben";
+"capture.light" = "Lichtprüfung, bitte still halten";
+"capture.noLight" = "Lichtprüfung nicht bestanden";
+"capture.lightValues" = "Licht: Reaktion %.3f (mindestens %.3f), Übereinstimmung %.2f, Hintergrund %.3f";

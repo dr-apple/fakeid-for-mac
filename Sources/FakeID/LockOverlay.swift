@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import FakeIDCore
 
 /// A status line on top of the lock screen. macOS hides every app window
 /// there, so this uses a private WindowServer layer, the same one the system
@@ -10,12 +11,14 @@ final class LockOverlay: ObservableObject {
     static let shared = LockOverlay()
 
     enum Message: Equatable {
-        case look, blink, unlocking, rejected, timeout, off(String)
+        case look, blink, light, unlocking, rejected, noLight, timeout, off(String)
 
         var text: String {
             switch self {
             case .look: L("overlay.look")
             case .blink: L("overlay.blink")
+            case .light: L("overlay.light")
+            case .noLight: L("overlay.noLight")
             case .unlocking: L("overlay.unlocking")
             case .rejected: L("overlay.rejected")
             case .timeout: L("overlay.timeout")
@@ -27,6 +30,8 @@ final class LockOverlay: ObservableObject {
             switch self {
             case .look: "camera.fill"
             case .blink: "eye"
+            case .light: "lightbulb.fill"
+            case .noLight: "lightbulb.slash"
             case .unlocking: "lock.open.fill"
             case .rejected, .off: "exclamationmark.triangle.fill"
             case .timeout: "moon.zzz.fill"
@@ -61,11 +66,30 @@ final class LockOverlay: ObservableObject {
         generation += 1
         message = nil
         window?.alphaValue = 0
-        if space != 0 { sky?.hide(space) }
+        if space != 0, !ScreenFlash.shared.isOn { sky?.hide(space) }
+    }
+
+    /// Puts another window into the lock screen layer, below the status line.
+    func adopt(_ w: NSWindow) -> Bool {
+        guard let sky, makeSpace() else { return false }
+        sky.move(w.windowNumber, to: space)
+        if let window { sky.move(window.windowNumber, to: space) } // back on top
+        sky.show(space)
+        return true
+    }
+
+    func releaseSpace() {
+        if space != 0, message == nil { sky?.hide(space) }
+    }
+
+    private func makeSpace() -> Bool {
+        guard let sky else { return false }
+        if space == 0 { space = sky.makeSpace(above: 400) }
+        return space != 0
     }
 
     private func prepare() -> NSWindow? {
-        guard let sky else { return nil }
+        guard let sky, makeSpace() else { return nil }
         if window == nil {
             let w = NSWindow(contentRect: NSRect(origin: .zero, size: Self.size), styleMask: .borderless,
                              backing: .buffered, defer: false)
@@ -79,8 +103,8 @@ final class LockOverlay: ObservableObject {
             host.sizingOptions = [] // the window keeps its size, the text stays centred
             w.contentView = host
             w.alphaValue = 0
+            w.level = .floating
             w.orderFrontRegardless()
-            space = sky.makeSpace(above: 400)
             sky.move(w.windowNumber, to: space)
             window = w
         }
@@ -114,6 +138,49 @@ private struct OverlayView: View {
                 .background(.black.opacity(0.45), in: Capsule())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+}
+
+/// Colours every screen for the light check. Never takes clicks or keys.
+@MainActor
+final class ScreenFlash {
+    static let shared = ScreenFlash()
+    private var windows: [NSWindow] = []
+    private(set) var isOn = false
+
+    func show(_ colour: FlashChallenge.Colour) {
+        let screens = NSScreen.screens
+        while windows.count < screens.count {
+            let w = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+            w.ignoresMouseEvents = true
+            w.hasShadow = false
+            w.isReleasedWhenClosed = false
+            w.animationBehavior = .none
+            w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+            windows.append(w)
+        }
+        let locked = Screen.isLocked
+        for (w, screen) in zip(windows, screens) {
+            w.backgroundColor = colour == .red ? NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+                                               : NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)
+            w.setFrame(screen.frame, display: false)
+            w.level = locked ? .normal : .screenSaver
+            w.alphaValue = 1
+            if !isOn {
+                w.orderFrontRegardless()
+                // macOS hides every normal window on the lock screen.
+                if locked { _ = LockOverlay.shared.adopt(w) }
+            }
+            w.display()
+        }
+        isOn = true
+    }
+
+    func hide() {
+        guard isOn else { return }
+        isOn = false
+        for w in windows { w.alphaValue = 0; w.orderOut(nil) }
+        LockOverlay.shared.releaseSpace()
     }
 }
 

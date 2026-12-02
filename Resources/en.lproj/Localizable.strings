@@ -28,7 +28,7 @@
 "done" = "Done";
 "save" = "Save";
 "remove" = "Remove";
-"test.detail" = "Try it without locking. Blinking is always required here.";
+"test.detail" = "Try it without locking. Blinking and the light check are always required here.";
 "test.button" = "Test Recognition…";
 "keychain.explain" = "After an update macOS may ask once. Enter your Mac password and choose “Always Allow”.";
 "keychain.grant" = "Grant Access…";
@@ -103,7 +103,7 @@
 "test.keychain" = "Keychain readable without asking";
 "test.engine" = "Face model";
 "test.loading" = "Loading…";
-"test.face" = "Recognition and blinking";
+"test.face" = "Recognition, blinking and light";
 "test.prompt" = "Password dialog";
 "test.prompt.detail" = "Opens a genuine macOS dialog. Press %@, look at the camera and blink. Nothing is changed on the Mac.";
 "test.prompt.admin" = "Administrator Dialog";
@@ -127,3 +127,10 @@
 "overlay.timeout" = "FakeID: camera off, press a key to try again";
 "overlay.toggle" = "Show status on the lock screen";
 "overlay.detail" = "Uses an undocumented part of macOS and may stop working after an update. Anyone at the Mac can see that FakeID is in use.";
+"light" = "Light check against photos and videos";
+"light.detail" = "After the blink the screen briefly glows red and blue in a random order. A real face reflects the light, a phone screen hardly does. Weaker in very bright daylight.";
+"overlay.light" = "FakeID: light check, please hold still";
+"overlay.noLight" = "FakeID: light check failed, please enter your password";
+"capture.light" = "Light check, please hold still";
+"capture.noLight" = "Light check failed";
+"capture.lightValues" = "Light: response %.3f (at least %.3f), match %.2f, background %.3f";

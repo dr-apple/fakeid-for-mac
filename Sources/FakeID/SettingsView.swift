@@ -135,6 +135,10 @@ private struct SecurityTab: View {
                     Text(L("strict"))
                     Text(L("strict.detail"))
                 }
+                Toggle(isOn: Binding(get: { model.lightCheck }, set: { on in Task { await model.setLightCheck(on) } })) {
+                    Text(L("light"))
+                    Text(L("light.detail"))
+                }
             }
             Section(L("prompts")) {
                 Toggle(isOn: Binding(get: { model.fillPrompts }, set: { on in Task { await model.setFillPrompts(on) } })) {

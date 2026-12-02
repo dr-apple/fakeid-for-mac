@@ -409,3 +409,121 @@ final class FrontRestartTests: XCTestCase {
         XCTAssertLessThanOrEqual(g.vectors.count, 1)
     }
 }
+
+final class FlashTests: XCTestCase {
+    struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return state
+        }
+    }
+
+    /// Plays a challenge to a simulated camera at 30 fps.
+    func run(seed: UInt64, delay: TimeInterval = 0.08, face: Float, surround: Float? = 0.002,
+             drift: Float = 0, noise: Float = 0.004, colours: [FlashChallenge.Colour]? = nil) -> FlashChallenge.Result {
+        var g = Seeded(state: seed)
+        var c = colours.map(FlashChallenge.init) ?? FlashChallenge.random(using: &g)
+        let start = 100.0
+        for i in c.colours.indices { c.shown(at: start + Double(i) * FlashChallenge.segment) }
+        let end = start + Double(c.colours.count) * FlashChallenge.segment
+        c.finished(at: end)
+        func noisy() -> Float { Float.random(in: -noise...noise, using: &g) }
+        var t = start - 0.2
+        while t < end + 0.3 {
+            let seen = t - delay
+            let k = Int(floor((seen - start) / FlashChallenge.segment))
+            let sign: Float = (0..<c.colours.count).contains(k) ? (c.colours[k] == .red ? 1 : -1) : 0
+            let d = drift * Float(t - start)
+            func colour(_ amp: Float) -> SIMD3<Float> {
+                SIMD3(0.5 + sign * amp + d + noisy(), 0.4, 0.35 - sign * amp + noisy())
+            }
+            c.feed(time: t, colour: FrameColour(face: colour(face), surround: surround.map(colour)))
+            t += 1.0 / 30
+        }
+        return c.evaluate()
+    }
+
+    func testRandomOrderIsBalanced() {
+        var g = Seeded(state: 1)
+        for _ in 0..<50 {
+            let c = FlashChallenge.random(using: &g)
+            XCTAssertEqual(c.colours.filter { $0 == .red }.count, 4)
+            XCTAssertGreaterThanOrEqual(zip(c.colours, c.colours.dropFirst()).filter { $0 != $1 }.count, 2)
+        }
+    }
+
+    func testRealFacePasses() {
+        for seed: UInt64 in 1...20 {
+            let r = run(seed: seed, delay: 0.03 + Double(seed % 5) * 0.05, face: 0.05)
+            XCTAssertTrue(r.passed, "\(seed): \(r)")
+        }
+    }
+
+    func testScreenWithoutResponseFails() {
+        for seed: UInt64 in 1...50 {
+            let r = run(seed: seed, face: 0, surround: 0, drift: 0.02)
+            XCTAssertFalse(r.passed, "\(seed): \(r)")
+        }
+    }
+
+    func testWholePictureChangingFails() {
+        // A glossy phone reflects the screen everywhere, not just on the face.
+        let r = run(seed: 3, face: 0.05, surround: 0.05)
+        XCTAssertFalse(r.passed, "\(r)")
+    }
+
+    func testWrongOrderFails() {
+        // A video made for another order is out of step.
+        var g = Seeded(state: 9)
+        let real = FlashChallenge.random(using: &g)
+        var c = FlashChallenge.random(using: &g)
+        while c.colours == real.colours { c = FlashChallenge.random(using: &g) }
+        let start = 100.0
+        for i in c.colours.indices { c.shown(at: start + Double(i) * FlashChallenge.segment) }
+        c.finished(at: start + 2)
+        var t = start - 0.2
+        while t < start + 2.3 {
+            let k = Int(floor((t - 0.08 - start) / FlashChallenge.segment))
+            let sign: Float = (0..<8).contains(k) ? (real.colours[k] == .red ? 1 : -1) : 0
+            c.feed(time: t, colour: FrameColour(face: SIMD3(0.5 + sign * 0.05, 0.4, 0.35 - sign * 0.05), surround: nil))
+            t += 1.0 / 30
+        }
+        let r = c.evaluate()
+        // Two orders can partly agree; it must not be a clear match.
+        XCTAssertLessThan(r.correlation, 0.95, "\(r)")
+    }
+
+    func testUnfinishedChallengeFails() {
+        var c = FlashChallenge(colours: [.red, .blue, .red, .blue])
+        c.shown(at: 1)
+        c.feed(time: 1.1, colour: FrameColour(face: SIMD3(0.6, 0.4, 0.3), surround: nil))
+        XCTAssertFalse(c.evaluate().passed)
+    }
+}
+
+final class ColourMeterTests: XCTestCase {
+    func testFaceAndCornersAreMeasuredApart() {
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 640, 480, kCVPixelFormatType_32BGRA, nil, &buffer)
+        let b = buffer!
+        // Face box in Vision terms: x 0.4...0.6, y 0.3...0.7 (bottom-up).
+        let box = CGRect(x: 0.4, y: 0.3, width: 0.2, height: 0.4)
+        CVPixelBufferLockBaseAddress(b, [])
+        let base = CVPixelBufferGetBaseAddress(b)!.assumingMemoryBound(to: UInt8.self)
+        let stride = CVPixelBufferGetBytesPerRow(b)
+        for y in 0..<480 {
+            for x in 0..<640 {
+                let inFace = box.contains(CGPoint(x: Double(x) / 640, y: 1 - Double(y) / 480))
+                let p = base + y * stride + x * 4
+                (p[0], p[1], p[2], p[3]) = inFace ? (40, 100, 200, 255) : (200, 50, 20, 255) // BGRA
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(b, [])
+        let c = ColourMeter.measure(b, box: box)!
+        XCTAssertEqual(c.face.x, 200 / 255, accuracy: 0.01)
+        XCTAssertEqual(c.face.z, 40 / 255, accuracy: 0.01)
+        XCTAssertEqual(c.surround!.x, 20 / 255, accuracy: 0.01)
+        XCTAssertEqual(c.surround!.z, 200 / 255, accuracy: 0.01)
+    }
+}

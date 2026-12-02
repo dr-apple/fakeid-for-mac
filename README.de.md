@@ -8,7 +8,7 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 
 <br clear="left">
 
-> **Komfort, kein Tresor.** Eine Webcam hat keinen Tiefensensor. Ein gutes Video von dir kann sie täuschen, in einem vertrauten Netzwerk auch ein ausgedrucktes Foto. Ist das für dich nicht akzeptabel, nutze FakeID nicht.
+> **Komfort, kein Tresor.** Eine Webcam hat keinen Tiefensensor. Die Lichtprüfung (unten) soll Fotos und Videos auf dem Handy aufhalten, mit einer Maske oder Spezialausrüstung kann ein entschlossener Angreifer aber trotzdem durchkommen, und in einem vertrauten Netzwerk reicht ein ausgedrucktes Foto. Ist das für dich nicht akzeptabel, nutze FakeID nicht.
 
 > **Stand: 0.x, früh.** Gesichtsvergleich, Sicherheitslogik und Updater werden automatisch getestet. Einrichtung und Entsperren am Sperrbildschirm sind auf einem Intel-Mac mit macOS 15 bestätigt; das Ausfüllen von Passwortfenstern ist neu und noch nicht auf echten Macs bestätigt. Rückmeldungen sind willkommen.
 
@@ -16,7 +16,8 @@ Entsperrt den Sperrbildschirm deines Macs, wenn die Webcam dich erkennt. Kostenl
 
 1. Du weckst den gesperrten Mac. Erst jetzt geht die Kamera an, für höchstens zwei Minuten. Sperrst du von Hand, während du davor sitzt, wird das nicht gleich rückgängig gemacht: Eingaben in den ersten fünf Sekunden zählen nicht.
 2. Apples Vision-Framework findet dein Gesicht, [AuraFace](https://huggingface.co/fal/AuraFace-v1) macht daraus auf der Neural Engine 512 Zahlen, und die werden mit deiner Einrichtung verglichen.
-3. Du blinzelst. In Netzwerken, denen du vertraust, entfällt das.
+3. Du blinzelst.
+4. Der Bildschirm leuchtet etwa zwei Sekunden rot und blau in zufälliger Reihenfolge. Ein echtes Gesicht wirft dieses Licht zurück, ein Handydisplay leuchtet selbst und kaum anders, und ein aufgezeichnetes Video kann die Reihenfolge nicht kennen. Danach wird dein Gesicht noch einmal erkannt. In Netzwerken, denen du vertraust, entfallen Schritt 3 und 4. Die Lichtprüfung lässt sich unter *Sicherheit* abschalten; bei sehr hellem Tageslicht ist sie schwächer.
 4. FakeID tippt dein Passwort und prüft vor jeder Taste, ob der Bildschirm noch gesperrt ist.
 
 Eine Statuszeile auf dem Sperrbildschirm zeigt, was gerade passiert (in die Kamera schauen, blinzeln, entsperren, nicht erkannt oder warum FakeID aus ist). macOS blendet dort App-Fenster aus, daher nutzt sie eine nicht dokumentierte Ebene des WindowServers; sie lässt sich unter *Allgemein* abschalten und bleibt einfach weg, falls ein macOS-Update diese Ebene entfernt.
@@ -26,7 +27,7 @@ Eine Statuszeile auf dem Sperrbildschirm zeigt, was gerade passiert (in die Kame
 FakeID kann auch die eigenen Passwortfenster von macOS ausfüllen: Administrator-Abfragen, Systemeinstellungen, Schlüsselbund, die Passwörter-App. Unter *Sicherheit* einschalten, dann bei offenem Fenster **⌃⌥⌘F** drücken (oder den eingeblendeten Knopf) und blinzeln.
 
 - **Ohne Kürzel oder Knopf passiert nichts.** Jedes Programm kann ein echtes Administrator-Fenster öffnen. Würde dein Gesicht allein genügen, könnte Schadsoftware es bestätigen lassen, während du Mails liest. Lies, wofür das Fenster ist: Das kann FakeID nicht beurteilen.
-- Blinzeln ist immer nötig, auch in vertrauten Netzwerken.
+- Blinzeln und Lichtprüfung sind immer nötig, auch in vertrauten Netzwerken.
 - Das Passwort geht nur an Prozesse, die Apple als `SecurityAgent`, LocalAuthentication-Fenster oder Passwörter-App signiert hat und die das aktive Passwortfeld besitzen. Das wird vor jeder Taste erneut geprüft. Ein Versuch je Fenster.
 - FakeID beantwortet nie seine eigenen Abfragen.
 
@@ -46,7 +47,7 @@ Die Seite *Test* probiert alles aus, auch ein echtes Fenster, ohne etwas zu änd
 
 ### Wovor es nicht schützt
 
-- Videos und Masken, siehe oben. Die Blinzel-Prüfung hält einfache Fotos auf, mehr nicht.
+- Masken und aufwendige Aufbauten, siehe oben. Die Schwellen der Lichtprüfung beruhen auf Messungen; die Test-Seite zeigt ihre Werte (Reaktion, Übereinstimmung, Hintergrund), damit du den Abstand auf deinem Mac siehst.
 - Programme, die schon unter deinem Account laufen. Sie können zum Beispiel Einstellungen von FakeID ändern.
 - Die erste Anmeldung nach einem Neustart. FileVault braucht immer das Passwort selbst.
 - Vertraute Netzwerke werden an der Hardware-Adresse des Routers erkannt, die ein Angreifer nachahmen kann.

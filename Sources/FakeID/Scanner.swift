@@ -47,7 +47,8 @@ final class Scanner {
     init() {
         let detector = FaceDetector()
         pipeline = Pipeline(detect: { buffer in
-            guard let f = try detector.detect(in: buffer), f.widthInPixels >= Scanner.minFaceWidth else { return nil }
+            guard var f = try detector.detect(in: buffer), f.widthInPixels >= Scanner.minFaceWidth else { return nil }
+            f.colour = ColourMeter.measure(buffer, box: f.box)
             return f
         }, embed: { buffer, face in
             abs(face.yaw) < PoseGuide.maxYaw ? try SharedEmbedder.shared.embed(buffer, face.points) : nil

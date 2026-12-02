@@ -7,19 +7,20 @@ import SwiftUI
 ///
 /// Sitting in front of the Mac is not consent: malware can open a genuine
 /// administrator dialog at any time. So nothing happens until the user presses
-/// the shortcut or the button, and then a blink is always required.
+/// the shortcut or the button, and then a blink and the light check are always required.
 @MainActor
 final class PromptFiller: ObservableObject {
     static let shared = PromptFiller()
     static let shortcut = "⌃⌥⌘F"
     private static let timeout: TimeInterval = 20
 
-    enum State: Equatable { case idle, offering, scanning, blink, done, failed(String) }
+    enum State: Equatable { case idle, offering, scanning, blink, light, done, failed(String) }
     @Published private(set) var state: State = .idle
     @Published private(set) var lastResult: String?
 
     private let model = AppModel.shared
     private let scanner = Scanner()
+    private var check: FaceCheck?
     private var tracker = PromptTracker()
     private var timer: Timer?
     private var panel: NSPanel?
@@ -60,7 +61,7 @@ final class PromptFiller: ObservableObject {
             if offer != nil { state = .offering; showPanel() }
         case .offering:
             if offer == nil { cancel() }
-        case .scanning, .blink:
+        case .scanning, .blink, .light:
             if let target, !SystemPrompt.stillFocused(target) { cancel() }
             else if now > deadline { finish(.failed(L("prompt.timeout"))) }
         case .done, .failed:
@@ -86,41 +87,29 @@ final class PromptFiller: ObservableObject {
         generation += 1
         let run = generation
         // Trusted networks do not count here.
-        var session = UnlockSession(threshold: model.threshold, requiresBlink: true)
-        var done = false // only touched by the pipeline's serial queue
-        scanner.start(deviceID: model.cameraID, onFrame: { [weak self] frame in
-            guard !done else { return }
-            let verdict: UnlockSession.Verdict
-            if let f = frame.face {
-                verdict = session.feed(FrameInput(time: frame.time, box: f.box, openness: f.eyeOpenness,
-                                                  proportion: f.points.proportion,
-                                                  similarity: frame.sample.map { face.similarity(to: $0.vector) },
-                                                  sampleTime: frame.sample?.time))
-            } else {
-                verdict = session.feedNoFace()
-            }
-            done = verdict == .accepted || verdict == .rejected
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.handle(verdict, run) } }
-        }, onError: { [weak self] error in
+        let check = FaceCheck(scanner: scanner, face: face, threshold: model.threshold, liveness: true,
+                              flash: model.lightCheck) { [weak self] step in
+            guard let self, run == self.generation else { return }
+            self.handle(step)
+        }
+        self.check = check
+        check.start(deviceID: model.cameraID) { [weak self] error in
             log.error("prompt scan: \(error.localizedDescription)")
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    if self?.generation == run { self?.finish(.failed(L("capture.cameraError"))) }
-                }
-            }
-        })
+            if self?.generation == run { self?.finish(.failed(L("capture.cameraError"))) }
+        }
     }
 
-    private func handle(_ verdict: UnlockSession.Verdict, _ run: Int) {
-        guard run == generation, scanner.isRunning, let target else { return }
-        switch verdict {
+    private func handle(_ step: FaceCheck.Step) {
+        guard let target else { return }
+        switch step {
         case .searching: if state != .scanning { state = .scanning }
-        case .waitingForBlink: if state != .blink { state = .blink }
-        case .rejected:
+        case .blink: if state != .blink { state = .blink }
+        case .light: if state != .light { state = .light }
+        case .rejected, .noLight:
             model.policy.scanRejected()
-            finish(.failed(L("capture.rejected")))
+            finish(.failed(L(step == .noLight ? "capture.noLight" : "capture.rejected")))
         case .accepted:
-            scanner.stop()
+            stopCheck()
             generation += 1
             let press = model.pressReturn
             guard SystemPrompt.isGenuine(target), SystemPrompt.stillFocused(target),
@@ -135,9 +124,15 @@ final class PromptFiller: ObservableObject {
         }
     }
 
+    private func stopCheck() {
+        check?.stop()
+        check = nil
+        scanner.stop()
+    }
+
     private func finish(_ result: State) {
         generation += 1
-        scanner.stop()
+        stopCheck()
         state = result
         lastResult = text
         let run = generation
@@ -173,7 +168,7 @@ final class PromptFiller: ObservableObject {
 
     func cancel() {
         generation += 1
-        scanner.stop()
+        stopCheck()
         target = nil
         state = .idle
         panel?.orderOut(nil)
@@ -185,6 +180,7 @@ final class PromptFiller: ObservableObject {
         case .offering: L("prompt.offer", Self.shortcut)
         case .scanning: L("prompt.look")
         case .blink: L("capture.blink")
+        case .light: L("capture.light")
         case .done: L("prompt.done")
         case .failed(let m): m
         }

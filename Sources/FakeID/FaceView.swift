@@ -29,24 +29,21 @@ final class FaceCapture: ObservableObject {
     @Published var progress = 0.0
     @Published var finished = false
     @Published var failed = false
+    /// Measured values of the light check, to see how much margin there is.
+    @Published var detail: String?
 
     private var saving = false
     private let model: AppModel
     private var guide = PoseGuide()
-    private var session: UnlockSession
-    private var face: Enrollment?
+    private var check: FaceCheck?
 
     init(mode: Mode, model: AppModel) {
         self.mode = mode
         self.model = model
-        session = UnlockSession(threshold: model.threshold, requiresBlink: true)
     }
 
     func start() {
-        if mode == .test {
-            face = try? model.loadFace(interactive: true)
-            guard face != nil else { failed = true; message = L("capture.noFace"); return }
-        }
+        if mode == .test { return startTest() }
         scanner.start(deviceID: model.cameraID, onFrame: { [weak self] frame in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.handle(frame) } }
         }, onError: { [weak self] error in
@@ -57,29 +54,47 @@ final class FaceCapture: ObservableObject {
         })
     }
 
-    func stop() { scanner.stop() }
+    func stop() {
+        check?.stop()
+        scanner.stop()
+    }
 
     private func handle(_ frame: Scanner.Pipeline.Output) {
         guard !finished, !failed, !saving else { return }
-        mode == .enroll ? enroll(frame) : test(frame)
+        enroll(frame)
     }
 
-    private func test(_ frame: Scanner.Pipeline.Output) {
-        guard let f = frame.face, let face else {
-            _ = session.feedNoFace()
-            message = L("capture.searching")
+    /// Exactly what the lock screen does, trusted networks aside.
+    private func startTest() {
+        guard let face = try? model.loadFace(interactive: true) else {
+            failed = true
+            message = L("capture.noFace")
             return
         }
-        let s = frame.sample.map { face.similarity(to: $0.vector) }
-        let verdict = session.feed(FrameInput(time: frame.time, box: f.box, openness: f.eyeOpenness,
-                                              proportion: f.points.proportion, similarity: s,
-                                              sampleTime: frame.sample?.time))
-        if let s { progress = Double(max(0, min(1, s / 0.8))) }
-        switch verdict {
-        case .accepted: finished = true; scanner.stop(); message = L("capture.recognised")
-        case .rejected: failed = true; scanner.stop(); message = L("capture.rejected")
-        case .waitingForBlink: message = L("capture.blink")
-        case .searching: if let s { message = L("capture.similarity", Double(s)) }
+        let check = FaceCheck(scanner: scanner, face: face, threshold: model.threshold, liveness: true,
+                              flash: model.lightCheck) { [weak self] step in self?.show(step) }
+        self.check = check
+        check.start(deviceID: model.cameraID) { [weak self] error in
+            log.error("capture: \(error.localizedDescription)")
+            self?.failed = true
+            self?.message = L("capture.cameraError")
+        }
+    }
+
+    private func show(_ step: FaceCheck.Step) {
+        if let r = check?.lastResult {
+            detail = L("capture.lightValues", Double(r.response), Double(FlashChallenge.Result.minResponse),
+                       Double(r.correlation), Double(r.surround ?? 0))
+        }
+        switch step {
+        case .searching(let s):
+            if let s { progress = Double(max(0, min(1, s / 0.8))); message = L("capture.similarity", Double(s)) }
+            else { message = L("capture.searching") }
+        case .blink: message = L("capture.blink")
+        case .light: message = L("capture.light")
+        case .accepted: finished = true; progress = 1; message = L("capture.recognised")
+        case .rejected: failed = true; message = L("capture.rejected")
+        case .noLight: failed = true; message = L("capture.noLight")
         }
     }
 
@@ -146,6 +161,9 @@ struct FaceCaptureView: View {
                 .overlay(Circle().trim(to: capture.progress).stroke(capture.failed ? Color.red : .green, lineWidth: 6)
                     .rotationEffect(.degrees(-90)))
             Text(capture.message).font(.title3).multilineTextAlignment(.center).frame(height: 56)
+            if let detail = capture.detail {
+                Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
             Button(L(capture.finished || capture.failed ? "done" : "cancel")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }

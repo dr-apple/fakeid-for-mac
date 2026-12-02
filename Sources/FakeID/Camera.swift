@@ -75,6 +75,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
         let handler = lock.withLock { onFrame }
-        handler?(buffer, CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+        // On the host clock, the one the screen flashes are timed with.
+        var time = CMSampleBufferGetPresentationTimeStamp(sample)
+        if let clock = session.synchronizationClock { time = CMSyncConvertTime(time, from: clock, to: CMClockGetHostTimeClock()) }
+        handler?(buffer, time.seconds)
     }
+}
+
+enum HostClock {
+    static var now: TimeInterval { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
 }

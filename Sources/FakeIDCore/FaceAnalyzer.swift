@@ -13,6 +13,8 @@ public struct FaceObservation {
     public let eyeOpenness: Double
     public let yaw, pitch: Double
     public let faceCount: Int
+    /// Filled in by the caller when it needs it.
+    public var colour: FrameColour? = nil
 }
 
 /// Finds the largest face with Apple's Vision framework. Not thread safe.

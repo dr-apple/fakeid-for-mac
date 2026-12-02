@@ -12,6 +12,7 @@ final class UnlockController {
     private var generation = 0
     private var typing = false
     private var awaitingResult = false
+    private var check: FaceCheck?
 
     init(model: AppModel) {
         self.model = model
@@ -87,44 +88,33 @@ final class UnlockController {
         generation += 1
         let run = generation
         scanDeadline = now + AttemptPolicy.scanTimeout
-        // The network is looked up per scan, never cached from before locking.
-        var session = UnlockSession(threshold: model.threshold, requiresBlink: !model.currentNetworkTrusted)
-        var done = false // only touched by the pipeline's serial queue
-        var shown = UnlockSession.Verdict.searching
         LockOverlay.shared.show(.look)
-        scanner.start(deviceID: model.cameraID, onFrame: { [weak self] frame in
-            guard !done else { return }
-            let verdict: UnlockSession.Verdict
-            if let f = frame.face {
-                verdict = session.feed(FrameInput(time: frame.time, box: f.box, openness: f.eyeOpenness,
-                                                  proportion: f.points.proportion,
-                                                  similarity: frame.sample.map { face.similarity(to: $0.vector) },
-                                                  sampleTime: frame.sample?.time))
-            } else {
-                verdict = session.feedNoFace()
+        // The network is looked up per scan, never cached from before locking.
+        let check = FaceCheck(scanner: scanner, face: face, threshold: model.threshold,
+                              liveness: !model.currentNetworkTrusted, flash: model.lightCheck) { [weak self] step in
+            guard let self, self.generation == run else { return }
+            let m: LockOverlay.Message
+            switch step {
+            case .searching: m = .look
+            case .blink: m = .blink
+            case .light: m = .light
+            case .accepted, .rejected, .noLight: return self.finish(step, run: run)
             }
-            if verdict != shown {
-                shown = verdict
-                let m: LockOverlay.Message = verdict == .waitingForBlink ? .blink : .look
-                if verdict == .searching || verdict == .waitingForBlink {
-                    DispatchQueue.main.async { MainActor.assumeIsolated { if self?.generation == run { LockOverlay.shared.show(m) } } }
-                }
-            }
-            guard verdict == .accepted || verdict == .rejected else { return }
-            done = true
-            DispatchQueue.main.async { self?.finish(verdict, run: run) }
-        }, onError: { [weak self] error in
+            if LockOverlay.shared.message != m { LockOverlay.shared.show(m) }
+        }
+        self.check = check
+        check.start(deviceID: model.cameraID) { [weak self] error in
             log.error("scan: \(error.localizedDescription)")
-            DispatchQueue.main.async { if self?.generation == run { self?.stopScan() } }
-        })
+            if self?.generation == run { self?.stopScan() }
+        }
     }
 
-    private func finish(_ verdict: UnlockSession.Verdict, run: Int) {
-        guard run == generation, scanner.isRunning else { return }
+    private func finish(_ step: FaceCheck.Step, run: Int) {
+        guard run == generation else { return }
         stopScan()
-        if verdict == .rejected {
+        if step != .accepted {
             model.policy.scanRejected()
-            LockOverlay.shared.show(.rejected, linger: 4)
+            LockOverlay.shared.show(step == .noLight ? .noLight : .rejected, linger: 4)
             return
         }
         LockOverlay.shared.show(.unlocking, linger: 6)
@@ -150,7 +140,10 @@ final class UnlockController {
     }
 
     private func stopScan() {
-        guard scanner.isRunning else { return }
+        let running = scanner.isRunning || check != nil
+        check?.stop()
+        check = nil
+        guard running else { return }
         generation += 1
         scanner.stop()
         gate.scanEnded(at: now)

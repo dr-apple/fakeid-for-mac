@@ -8,7 +8,7 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 
 <br clear="left">
 
-> **A convenience, not a safe.** A webcam has no depth sensor. A good video of you can fool it, and on a trusted network so can a printed photo. If that is not acceptable, do not use this.
+> **A convenience, not a safe.** A webcam has no depth sensor. The light check (below) is meant to stop photos and videos on a phone, but a determined attacker with a mask or special equipment may still get through, and on a trusted network a printed photo is enough. If that is not acceptable, do not use this.
 
 > **Status: 0.x, early.** The matching, the security logic and the updater are tested automatically. Enrolment and lock screen unlocking have been confirmed on an Intel Mac with macOS 15; filling password dialogs is new and not yet confirmed on real Macs. Please report what you see.
 
@@ -16,7 +16,8 @@ Unlocks your Mac's lock screen when the webcam recognises you. Free, open source
 
 1. You wake the locked Mac. Only now does the camera turn on, for two minutes at most. Locking by hand while you sit in front of it is not undone: the first five seconds of input are ignored.
 2. Apple's Vision framework finds your face, [AuraFace](https://huggingface.co/fal/AuraFace-v1) turns it into 512 numbers on the Neural Engine, and these are compared with your enrolment.
-3. You blink. On networks you marked as trusted you need not.
+3. You blink.
+4. The screen glows red and blue for about two seconds, in a random order. A real face reflects that light; a phone screen shines with its own light and barely does, and a recorded video cannot know the order. Then your face is recognised once more. On networks you marked as trusted steps 3 and 4 are skipped. The light check can be switched off under *Security*; it is weaker in very bright daylight.
 4. FakeID types your password, checking before each key that the screen is still locked.
 
 A status line on the lock screen shows what is happening (look at the camera, blink, unlocking, not recognised, or why FakeID is off). macOS hides app windows there, so this uses an undocumented WindowServer layer; it can be turned off under *General* and simply stays away if a macOS update removes that layer.
@@ -26,7 +27,7 @@ A status line on the lock screen shows what is happening (look at the camera, bl
 FakeID can also fill in macOS's own password dialogs: administrator requests, System Settings, the Keychain, the Passwords app. Switch it on under *Security*, then press **⌃⌥⌘F** (or the button that appears) while a dialog is open, and blink.
 
 - **Nothing happens without the shortcut or button.** Any program can open a genuine administrator dialog. If your face alone were enough, malware could have it confirmed while you read your mail. Read what the dialog is for: FakeID cannot judge that.
-- The blink is always required, on trusted networks too.
+- The blink and the light check are always required, on trusted networks too.
 - The password only goes to processes signed by Apple as `SecurityAgent`, a LocalAuthentication dialog or the Passwords app, which must hold the focused password field. This is checked again before every key. One attempt per dialog.
 - FakeID never answers its own questions.
 
@@ -46,7 +47,7 @@ The *Test* page tries every part, including a genuine dialog, without changing a
 
 ### What it does not protect against
 
-- Video replays and masks, see above. The blink check stops plain photos, nothing more.
+- Masks and elaborate setups, see above. The light check is tuned from real measurements; the Test page shows its values (response, match, background) so you can see the margin on your Mac.
 - Software already running under your account. It can change FakeID's settings, for example.
 - The first login after a restart. FileVault always needs the password itself.
 - Trusted networks are recognised by the router's hardware address, which an attacker can imitate.
